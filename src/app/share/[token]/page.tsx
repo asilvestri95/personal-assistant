@@ -45,7 +45,7 @@ export default async function SharedListPage({ params }: { params: Promise<{ tok
   const total = list.items.length;
 
   return (
-    <div className="min-h-screen bg-bg">
+    <div className="min-h-dvh bg-bg">
       {/* Header */}
       <div className="border-b border-border bg-bg-secondary">
         <div className="max-w-4xl mx-auto px-4 md:px-6 py-4 flex items-center justify-between gap-3">

@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   ChevronLeft, Plus, Loader2, Share2, Copy,
   ChevronDown, ChevronRight, Check, X, Pencil, Package2,
-  MapPin, Calendar,
+  MapPin, Calendar, ChevronsDownUp, ChevronsUpDown,
 } from "lucide-react";
 import { cn, formatDate, getProgress, parseQuantity } from "@/lib/utils";
 import type { PackingList, PackingListItem } from "@prisma/client";
@@ -143,6 +143,12 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
     await fetch(`/api/packing/lists/${list.id}/items/${id}`, { method: "DELETE" });
     setItems((prev) => prev.filter((i) => i.id !== id));
   }, [list.id]);
+
+  const allCollapsed = categories.length > 0 && categories.every((c) => collapsed.has(c));
+
+  function toggleAllCategories() {
+    setCollapsed(allCollapsed ? new Set() : new Set(categories));
+  }
 
   function toggleCategory(cat: string) {
     setCollapsed((prev) => {
@@ -292,6 +298,16 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
                   </form>
                 </div>
               )}
+            </div>
+          )}
+
+          {/* Collapse / expand all categories */}
+          {items.length > 0 && (
+            <div className="flex justify-end -mb-2">
+              <button onClick={toggleAllCategories} className="vscode-btn-ghost text-xs">
+                {allCollapsed ? <ChevronsUpDown className="w-3.5 h-3.5" /> : <ChevronsDownUp className="w-3.5 h-3.5" />}
+                {allCollapsed ? "Expand all" : "Collapse all"}
+              </button>
             </div>
           )}
 
