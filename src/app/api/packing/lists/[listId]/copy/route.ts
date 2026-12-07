@@ -29,6 +29,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ listId:
       name: parsed.data.name,
       destination: source.destination,
       status: "PLANNING",
+      // Pre-trip notes carry over; post-trip notes belong to the old trip
+      preTripNotes: source.preTripNotes,
       items: {
         create: source.items.map((item) => ({
           name: item.name,
@@ -36,10 +38,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ listId:
           quantity: item.quantity,
           bag: item.bag,
           sortOrder: item.sortOrder,
+          preTripNotes: item.preTripNotes,
           // Reset trip-specific fields
           gathered: false,
           packed: false,
-          preTripNotes: null,
           postTripNotes: null,
         })),
       },

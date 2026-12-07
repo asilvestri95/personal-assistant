@@ -5,7 +5,7 @@ import Link from "next/link";
 import {
   ChevronLeft, Plus, Loader2, Share2, Copy,
   ChevronDown, ChevronRight, Check, X, Pencil, Package2,
-  MapPin, Calendar, ChevronsDownUp, ChevronsUpDown,
+  MapPin, Calendar, ChevronsDownUp, ChevronsUpDown, Trash2,
 } from "lucide-react";
 import { cn, formatDate, getProgress, parseQuantity } from "@/lib/utils";
 import type { PackingList, PackingListItem } from "@prisma/client";
@@ -13,6 +13,7 @@ import { ShareDialog } from "./ShareDialog";
 import { ItemRow, itemGridClass } from "./ItemRow";
 import { BagSelect } from "./BagSelect";
 import { TripNotes } from "./TripNotes";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 type ListWithShares = PackingList & {
   items: PackingListItem[];
@@ -56,6 +57,7 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
   const [newItem, setNewItem] = useState({ name: "", category: "", quantity: "1", bag: "" });
   const [addingItem, setAddingItem] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [deletingCategory, setDeletingCategory] = useState<string | null>(null);
 
   // Group items by category
   const grouped = items.reduce<Record<string, PackingListItem[]>>((acc, item) => {
@@ -73,6 +75,7 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
   const { gathered, packed, total } = getProgress(items);
   const showPostTripNotes = list.status === "TRAVELING" || list.status === "COMPLETED";
   const isLocked = list.status === "COMPLETED";
+  const canDeleteCategories = list.status === "PLANNING";
 
   async function saveHeader() {
     const res = await fetch(`/api/packing/lists/${list.id}`, {
@@ -143,6 +146,23 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
     await fetch(`/api/packing/lists/${list.id}/items/${id}`, { method: "DELETE" });
     setItems((prev) => prev.filter((i) => i.id !== id));
   }, [list.id]);
+
+  async function deleteCategory(category: string) {
+    const ids = (grouped[category] ?? []).map((i) => i.id);
+    if (ids.length === 0) return;
+    const res = await fetch(`/api/packing/lists/${list.id}/items`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ itemIds: ids }),
+    });
+    if (!res.ok) return;
+    setItems((prev) => prev.filter((i) => !ids.includes(i.id)));
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      next.delete(category);
+      return next;
+    });
+  }
 
   const allCollapsed = categories.length > 0 && categories.every((c) => collapsed.has(c));
 
@@ -327,9 +347,10 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
               return (
                 <div key={category} className="card overflow-hidden">
                   {/* Category header */}
+                  <div className="group flex items-center bg-bg-tertiary hover:bg-bg-hover transition-colors">
                   <button
                     onClick={() => toggleCategory(category)}
-                    className="w-full flex items-center gap-2 px-4 py-2.5 bg-bg-tertiary hover:bg-bg-hover transition-colors text-left"
+                    className="flex-1 min-w-0 flex items-center gap-2 px-4 py-2.5 text-left"
                   >
                     {isCollapsed ? <ChevronRight className="w-3.5 h-3.5 text-text-muted" /> : <ChevronDown className="w-3.5 h-3.5 text-text-muted" />}
                     <span className="text-xs font-semibold uppercase tracking-wide text-text-muted flex-1 truncate">{category}</span>
@@ -339,6 +360,17 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
                       <span className="text-accent-blue">{catPacked}/{catItems.length} packed</span>
                     </span>
                   </button>
+                  {canDeleteCategories && (
+                    <button
+                      onClick={() => setDeletingCategory(category)}
+                      className="reveal-on-hover vscode-btn-ghost p-1 mr-2 shrink-0 hover:text-status-error"
+                      title="Delete category"
+                      aria-label={`Delete category ${category}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  </div>
 
                   {/* Column headers */}
                   {!isCollapsed && (
@@ -376,6 +408,23 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
           )}
         </div>
       </div>
+
+      {/* Delete category confirmation */}
+      {deletingCategory && (
+        <ConfirmDialog
+          title="Delete Category"
+          message={
+            <>
+              Delete <span className="font-semibold text-text-bright">{deletingCategory}</span> and its{" "}
+              {grouped[deletingCategory]?.length ?? 0}{" "}
+              {(grouped[deletingCategory]?.length ?? 0) === 1 ? "item" : "items"}? This can&apos;t be undone.
+            </>
+          }
+          confirmLabel="Delete category"
+          onConfirm={() => deleteCategory(deletingCategory)}
+          onClose={() => setDeletingCategory(null)}
+        />
+      )}
 
       {/* Share dialog */}
       {showShare && (
