@@ -1,0 +1,57 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this is
+
+A self-hosted personal productivity hub (Next.js 15 App Router + Prisma/Postgres + NextAuth v5). The first and only app so far is **Packing Lists**; the sidebar's `NAV` array in `src/components/layout/Sidebar.tsx` is where future apps get added.
+
+## Commands
+
+```bash
+npm run dev            # dev server on :3000 (needs Postgres: docker compose up -d db)
+npm run build          # production build — also runs TypeScript + ESLint
+npm run lint
+npm run db:migrate     # prisma migrate deploy
+npm run db:seed        # tsx --env-file=.env prisma/seed.ts
+npm run db:studio
+
+docker compose up -d --build   # full stack: db → migrate (migrations + seed) → app
+docker compose logs app        # runtime errors (e.g. auth MissingSecret)
+```
+
+There is no test suite. Node may not be installed on the host; if `npx` is missing, validate changes with `docker compose build app` (its `next build` step typechecks and lints).
+
+## Architecture
+
+**Auth is split in two for the Edge runtime.** `src/lib/auth.config.ts` is adapter-free (JWT session, callbacks that copy `user.id` into the session) and is the only thing `src/middleware.ts` imports. `src/lib/auth.ts` spreads it and adds the Prisma adapter + bcrypt Credentials provider. Never import `auth.ts`, Prisma, or bcrypt into middleware.
+
+**Middleware gates everything.** Unauthenticated requests redirect to `/login` except `/login`, `/register`, `/share/*`, and `/api/auth/*`. Static files served from `src/app` (e.g. `icon.svg`) must be added to the `matcher` exclusion or they redirect when signed out.
+
+**Request pattern.** Server pages in `src/app/(dashboard)/…` call `auth()`, query Prisma directly scoped to `session.user.id`, and pass rows to a `"use client"` component in `src/components/…` that owns all state and calls `/api/…` with `fetch`. API route handlers follow one shape: `auth()` → 401, ownership check via `findFirst({ where: { id, userId } })` → 404, zod `safeParse` → 400, then the Prisma write. Route `params` is a `Promise` (Next 15) and must be awaited.
+
+**Admin.** `User.isAdmin` gates `/admin` (checked in `src/app/(dashboard)/admin/layout.tsx`) and `/api/admin/*` (via `requireAdmin()` in `src/lib/admin.ts`). The dashboard layout re-reads `isAdmin` from the DB rather than trusting the JWT.
+
+**Registration** requires an invite code. Codes are single-use and claimed atomically inside a transaction in `src/app/api/auth/register/route.ts`.
+
+**Sharing.** `PackingList.shareType` is `PUBLIC` (anyone with `/share/<shareToken>`) or `INVITE_ONLY` (users listed in `PackingListShare`). The public page `src/app/share/[token]/page.tsx` is a read-only server component. Share URLs are built from `NEXT_PUBLIC_APP_URL`, falling back to the request origin. Invite-only lists shared with a user also appear on their `/packing` page (purple `Users` icon, "Shared by <owner>", no copy/delete) and link to the read-only share page.
+
+**Bags.** Saved bags live in the `Bag` table (per user, unique name) and are managed on the Defaults page's Bags tab. `PackingListItem.bag` is deliberately a plain string, not a foreign key, so one-time custom bags work and renaming or deleting a saved bag never alters existing lists. `BagSelect` merges saved bags with one-time bags already used in the list.
+
+**List status.** `PackingList.status` is set manually and is mostly a label. `TRAVELING` and `COMPLETED` show post-trip notes (per item, and in the list-level collapsible "Trip notes" section). `PLANNING` shows a delete-category button in each category header (confirmed via `ConfirmDialog`, bulk `DELETE /api/packing/lists/[listId]/items` with `itemIds`). `COMPLETED` also locks the list in the UI only (not the API): item name, qty, bag, pre-trip notes (item and trip) and category become read-only, and items can't be added. Gathered/packed and post-trip notes stay editable. Copies always reset to `PLANNING`, keep pre-trip notes (item and trip), and clear gathered/packed and post-trip notes.
+
+**Dates.** Trip dates come from `<input type="date">` and are stored as midnight UTC. `formatDate()` in `src/lib/utils.ts` formats in UTC on purpose; local-time formatting shows the previous day for US users.
+
+## Database & Docker
+
+- Migrations in `prisma/migrations/` are hand-written SQL in Prisma's format. When changing `schema.prisma`, add a new timestamped migration folder; Docker applies it on the next `up --build`.
+- The `migrate` service (Dockerfile `migrator` stage) runs `prisma migrate deploy` then `prisma/seed.ts`. The seed only acts when the DB has no users: it creates an admin from `ADMIN_EMAIL`/`ADMIN_PASSWORD` (printing a generated password if unset) and invite codes `WELCOME-2024`, `PACK-IT-UP`, `ASSISTANT-01`.
+- `AUTH_SECRET` is required; compose refuses to start without it. `AUTH_URL` and `NEXT_PUBLIC_APP_URL` must be set to the public address when not using `localhost`.
+- The app image uses Next's `output: "standalone"`.
+
+## UI conventions
+
+- Dark VS Code-style theme: use the Tailwind tokens in `tailwind.config.ts` (`bg-*`, `text-*`, `accent-*`, `status-*`) and the component classes in `src/app/globals.css` (`vscode-input`, `vscode-btn-*`, `card`, `card-header`, `card-body`, `badge-*`). Icons are `lucide-react`.
+- Every page must work on mobile. Below `md` the sidebar is a drawer. Tables (item rows, admin users, share page) use a stacked grid on phones via `order-*`/`col-span-*` and switch to the full column layout at `lg` (items) or `md` (admin, share). Use static Tailwind arbitrary classes (e.g. `lg:grid-cols-[…]`), not inline `gridTemplateColumns`.
+- Row action buttons use `reveal-on-hover` (hidden until hover on mouse devices, always visible on touch). Don't use `opacity-0 group-hover:opacity-100`.
+- On phones the gathered and packed checkboxes are told apart by color only: green for gathered, blue for packed. Keep that pairing in any UI showing these counts.
