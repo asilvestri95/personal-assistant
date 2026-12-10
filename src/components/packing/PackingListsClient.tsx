@@ -3,11 +3,14 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Plus, Package, MapPin, Calendar, Loader2, Copy, Trash2, Settings } from "lucide-react";
+import { Plus, Package, MapPin, Calendar, Loader2, Copy, Trash2, Settings, Users } from "lucide-react";
 import { cn, formatDate, getProgress } from "@/lib/utils";
 import type { PackingList } from "@prisma/client";
 
-type ListWithCounts = PackingList & { items: { id: string; gathered: boolean; packed: boolean }[] };
+type ListWithCounts = PackingList & {
+  items: { id: string; gathered: boolean; packed: boolean }[];
+  user: { name: string | null; email: string };
+};
 
 const STATUS_LABELS: Record<string, { label: string; className: string }> = {
   PLANNING: { label: "Planning", className: "badge-blue" },
@@ -18,9 +21,10 @@ const STATUS_LABELS: Record<string, { label: string; className: string }> = {
 
 interface Props {
   lists: ListWithCounts[];
+  currentUserId: string;
 }
 
-export function PackingListsClient({ lists: initial }: Props) {
+export function PackingListsClient({ lists: initial, currentUserId }: Props) {
   const router = useRouter();
   const [lists, setLists] = useState(initial);
   const [showNew, setShowNew] = useState(false);
@@ -167,16 +171,27 @@ export function PackingListsClient({ lists: initial }: Props) {
             const { gathered, packed, total } = getProgress(list.items);
             const packedPct = total > 0 ? Math.round((packed / total) * 100) : 0;
             const status = STATUS_LABELS[list.status] ?? STATUS_LABELS.PLANNING;
+            // Someone else's list shared with me: read-only, opened via the share page
+            const isShared = list.userId !== currentUserId;
+            const owner = list.user.name || list.user.email;
 
             return (
               <div key={list.id} className="card hover:border-border-focus/50 transition-colors group">
                 <div className="flex items-center gap-2 sm:gap-4 px-4 py-3">
-                  <Link href={`/packing/${list.id}`} className="flex-1 min-w-0">
+                  <Link href={isShared ? `/share/${list.shareToken}` : `/packing/${list.id}`} className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
+                      {isShared && (
+                        <Users className="w-3.5 h-3.5 text-accent-purple shrink-0" aria-label="Shared with you" />
+                      )}
                       <span className="text-sm font-medium text-text-bright truncate">{list.name}</span>
                       <span className={cn("badge", status.className)}>{status.label}</span>
                     </div>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-xs text-text-muted">
+                      {isShared && (
+                        <span className="flex items-center gap-1 text-accent-purple" title={list.user.email}>
+                          Shared by {owner}
+                        </span>
+                      )}
                       {list.destination && (
                         <span className="flex items-center gap-1">
                           <MapPin className="w-3 h-3" />
@@ -199,7 +214,8 @@ export function PackingListsClient({ lists: initial }: Props) {
                     )}
                   </Link>
 
-                  {/* Actions */}
+                  {/* Actions (own lists only) */}
+                  {!isShared && (
                   <div className="flex items-center gap-1 shrink-0 reveal-on-hover">
                     <button
                       onClick={() => handleCopy(list)}
@@ -218,6 +234,7 @@ export function PackingListsClient({ lists: initial }: Props) {
                       {deletingId === list.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
                     </button>
                   </div>
+                  )}
                 </div>
               </div>
             );
