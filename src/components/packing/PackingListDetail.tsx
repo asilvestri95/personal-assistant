@@ -5,13 +5,15 @@ import Link from "next/link";
 import {
   ChevronLeft, Plus, Loader2, Share2, Copy,
   ChevronDown, ChevronRight, Check, X, Pencil, Package2,
-  MapPin, Calendar,
+  MapPin, Calendar, ChevronsDownUp, ChevronsUpDown, Trash2,
 } from "lucide-react";
-import { cn, formatDate, getProgress } from "@/lib/utils";
+import { cn, formatDate, getProgress, parseQuantity } from "@/lib/utils";
 import type { PackingList, PackingListItem } from "@prisma/client";
 import { ShareDialog } from "./ShareDialog";
 import { ItemRow, itemGridClass } from "./ItemRow";
 import { BagSelect } from "./BagSelect";
+import { TripNotes } from "./TripNotes";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 type ListWithShares = PackingList & {
   items: PackingListItem[];
@@ -52,9 +54,10 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
   });
 
   // New item form
-  const [newItem, setNewItem] = useState({ name: "", category: "", quantity: 1, bag: "" });
+  const [newItem, setNewItem] = useState({ name: "", category: "", quantity: "1", bag: "" });
   const [addingItem, setAddingItem] = useState(false);
   const [showAddForm, setShowAddForm] = useState(false);
+  const [deletingCategory, setDeletingCategory] = useState<string | null>(null);
 
   // Group items by category
   const grouped = items.reduce<Record<string, PackingListItem[]>>((acc, item) => {
@@ -70,7 +73,9 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
   const bagOptions = [...savedBags, ...oneTimeBags];
 
   const { gathered, packed, total } = getProgress(items);
-  const isCompleted = list.status === "COMPLETED";
+  const showPostTripNotes = list.status === "TRAVELING" || list.status === "COMPLETED";
+  const isLocked = list.status === "COMPLETED";
+  const canDeleteCategories = list.status === "PLANNING";
 
   async function saveHeader() {
     const res = await fetch(`/api/packing/lists/${list.id}`, {
@@ -91,6 +96,18 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
     }
   }
 
+  async function saveTripNotes(patch: { preTripNotes?: string | null; postTripNotes?: string | null }) {
+    const res = await fetch(`/api/packing/lists/${list.id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(patch),
+    });
+    if (res.ok) {
+      const data = await res.json();
+      setList((l) => ({ ...l, ...data }));
+    }
+  }
+
   async function handleAddItem(e: React.FormEvent) {
     e.preventDefault();
     setAddingItem(true);
@@ -100,7 +117,7 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
       body: JSON.stringify({
         name: newItem.name.trim(),
         category: newItem.category.trim() || "General",
-        quantity: newItem.quantity,
+        quantity: parseQuantity(newItem.quantity) ?? 1,
         bag: newItem.bag || null,
         sortOrder: items.length,
       }),
@@ -129,6 +146,29 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
     await fetch(`/api/packing/lists/${list.id}/items/${id}`, { method: "DELETE" });
     setItems((prev) => prev.filter((i) => i.id !== id));
   }, [list.id]);
+
+  async function deleteCategory(category: string) {
+    const ids = (grouped[category] ?? []).map((i) => i.id);
+    if (ids.length === 0) return;
+    const res = await fetch(`/api/packing/lists/${list.id}/items`, {
+      method: "DELETE",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ itemIds: ids }),
+    });
+    if (!res.ok) return;
+    setItems((prev) => prev.filter((i) => !ids.includes(i.id)));
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      next.delete(category);
+      return next;
+    });
+  }
+
+  const allCollapsed = categories.length > 0 && categories.every((c) => collapsed.has(c));
+
+  function toggleAllCategories() {
+    setCollapsed(allCollapsed ? new Set() : new Set(categories));
+  }
 
   function toggleCategory(cat: string) {
     setCollapsed((prev) => {
@@ -227,55 +267,75 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
       <div className="flex-1 overflow-auto p-3 md:p-6">
         <div className="max-w-4xl mx-auto space-y-4">
 
-          {/* Add item */}
-          <div className="card">
-            <button
-              onClick={() => setShowAddForm((v) => !v)}
-              className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-text-muted hover:text-text hover:bg-bg-hover transition-colors"
-            >
-              <Plus className="w-4 h-4" />
-              Add item
-              <ChevronDown className={cn("w-4 h-4 ml-auto transition-transform", showAddForm && "rotate-180")} />
-            </button>
-            {showAddForm && (
-              <div className="border-t border-border px-4 py-3">
-                <form onSubmit={handleAddItem} className="flex items-end gap-2 flex-wrap">
-                  <div className="space-y-1 w-full sm:w-auto">
-                    <label className="text-[10px] text-text-muted">Item Name *</label>
-                    <input className="vscode-input sm:w-44" placeholder="Passport" value={newItem.name} onChange={(e) => setNewItem((n) => ({ ...n, name: e.target.value }))} required autoFocus />
-                  </div>
-                  <div className="space-y-1 flex-1 min-w-0 sm:flex-none">
-                    <label className="text-[10px] text-text-muted">Category</label>
-                    <input className="vscode-input sm:w-32" placeholder="Documents" value={newItem.category} onChange={(e) => setNewItem((n) => ({ ...n, category: e.target.value }))} list="item-cats" />
-                    <datalist id="item-cats">{existingCategories.map((c) => <option key={c} value={c} />)}</datalist>
-                  </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] text-text-muted">Qty</label>
-                    <input type="number" min={1} className="vscode-input w-16" value={newItem.quantity} onChange={(e) => setNewItem((n) => ({ ...n, quantity: parseInt(e.target.value) || 1 }))} />
-                  </div>
-                  <div className="space-y-1 flex-1 min-w-0 sm:flex-none">
-                    <label className="text-[10px] text-text-muted">Bag</label>
-                    <BagSelect
-                      className="vscode-input sm:w-40"
-                      value={newItem.bag}
-                      options={bagOptions}
-                      onChange={(bag) => setNewItem((n) => ({ ...n, bag }))}
-                    />
-                  </div>
-                  <button type="submit" disabled={addingItem} className="vscode-btn-primary">
-                    {addingItem ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
-                    Add
-                  </button>
-                </form>
-              </div>
-            )}
-          </div>
+          <TripNotes
+            preTripNotes={list.preTripNotes}
+            postTripNotes={list.postTripNotes}
+            showPostTripNotes={showPostTripNotes}
+            locked={isLocked}
+            onSave={saveTripNotes}
+          />
+
+          {/* Add item (hidden once the trip is completed) */}
+          {!isLocked && (
+            <div className="card">
+              <button
+                onClick={() => setShowAddForm((v) => !v)}
+                className="w-full flex items-center gap-2 px-4 py-2.5 text-sm text-text-muted hover:text-text hover:bg-bg-hover transition-colors"
+              >
+                <Plus className="w-4 h-4" />
+                Add item
+                <ChevronDown className={cn("w-4 h-4 ml-auto transition-transform", showAddForm && "rotate-180")} />
+              </button>
+              {showAddForm && (
+                <div className="border-t border-border px-4 py-3">
+                  <form onSubmit={handleAddItem} className="flex items-end gap-2 flex-wrap">
+                    <div className="space-y-1 w-full sm:w-auto">
+                      <label className="text-[10px] text-text-muted">Item Name *</label>
+                      <input className="vscode-input sm:w-44" placeholder="Passport" value={newItem.name} onChange={(e) => setNewItem((n) => ({ ...n, name: e.target.value }))} required autoFocus />
+                    </div>
+                    <div className="space-y-1 flex-1 min-w-0 sm:flex-none">
+                      <label className="text-[10px] text-text-muted">Category</label>
+                      <input className="vscode-input sm:w-32" placeholder="Documents" value={newItem.category} onChange={(e) => setNewItem((n) => ({ ...n, category: e.target.value }))} list="item-cats" />
+                      <datalist id="item-cats">{existingCategories.map((c) => <option key={c} value={c} />)}</datalist>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] text-text-muted">Qty</label>
+                      <input type="number" min={0} inputMode="numeric" className="vscode-input w-16" value={newItem.quantity} onChange={(e) => setNewItem((n) => ({ ...n, quantity: e.target.value }))} />
+                    </div>
+                    <div className="space-y-1 flex-1 min-w-0 sm:flex-none">
+                      <label className="text-[10px] text-text-muted">Bag</label>
+                      <BagSelect
+                        className="vscode-input sm:w-40"
+                        value={newItem.bag}
+                        options={bagOptions}
+                        onChange={(bag) => setNewItem((n) => ({ ...n, bag }))}
+                      />
+                    </div>
+                    <button type="submit" disabled={addingItem} className="vscode-btn-primary">
+                      {addingItem ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+                      Add
+                    </button>
+                  </form>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* Collapse / expand all categories */}
+          {items.length > 0 && (
+            <div className="flex justify-end -mb-2">
+              <button onClick={toggleAllCategories} className="vscode-btn-ghost text-xs">
+                {allCollapsed ? <ChevronsUpDown className="w-3.5 h-3.5" /> : <ChevronsDownUp className="w-3.5 h-3.5" />}
+                {allCollapsed ? "Expand all" : "Collapse all"}
+              </button>
+            </div>
+          )}
 
           {/* Items by category */}
           {items.length === 0 ? (
             <div className="card flex flex-col items-center py-12 text-center">
               <Package2 className="w-10 h-10 text-text-muted/30 mb-3" />
-              <p className="text-text-muted">No items yet. Add your first item above.</p>
+              <p className="text-text-muted">{isLocked ? "No items on this trip." : "No items yet. Add your first item above."}</p>
             </div>
           ) : (
             categories.map((category) => {
@@ -287,9 +347,10 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
               return (
                 <div key={category} className="card overflow-hidden">
                   {/* Category header */}
+                  <div className="group flex items-center bg-bg-tertiary hover:bg-bg-hover transition-colors">
                   <button
                     onClick={() => toggleCategory(category)}
-                    className="w-full flex items-center gap-2 px-4 py-2.5 bg-bg-tertiary hover:bg-bg-hover transition-colors text-left"
+                    className="flex-1 min-w-0 flex items-center gap-2 px-4 py-2.5 text-left"
                   >
                     {isCollapsed ? <ChevronRight className="w-3.5 h-3.5 text-text-muted" /> : <ChevronDown className="w-3.5 h-3.5 text-text-muted" />}
                     <span className="text-xs font-semibold uppercase tracking-wide text-text-muted flex-1 truncate">{category}</span>
@@ -299,18 +360,29 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
                       <span className="text-accent-blue">{catPacked}/{catItems.length} packed</span>
                     </span>
                   </button>
+                  {canDeleteCategories && (
+                    <button
+                      onClick={() => setDeletingCategory(category)}
+                      className="reveal-on-hover vscode-btn-ghost p-1 mr-2 shrink-0 hover:text-status-error"
+                      title="Delete category"
+                      aria-label={`Delete category ${category}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                  </div>
 
                   {/* Column headers */}
                   {!isCollapsed && (
                     <>
-                      <div className={cn("hidden lg:grid items-center gap-2 px-4 py-1.5 border-b border-border bg-bg-secondary", itemGridClass(isCompleted))}>
+                      <div className={cn("hidden lg:grid items-center gap-2 px-4 py-1.5 border-b border-border bg-bg-secondary", itemGridClass(showPostTripNotes))}>
                         <span className="text-[10px] uppercase tracking-wide text-text-muted/60">Item</span>
                         <span className="text-[10px] uppercase tracking-wide text-text-muted/60 text-center">Qty</span>
                         <span className="text-[10px] uppercase tracking-wide text-text-muted/60">Bag</span>
                         <span className="text-[10px] uppercase tracking-wide text-text-muted/60 text-center">Gathered</span>
                         <span className="text-[10px] uppercase tracking-wide text-text-muted/60 text-center">Packed</span>
                         <span className="text-[10px] uppercase tracking-wide text-text-muted/60">Pre-trip Notes</span>
-                        {isCompleted && <span className="text-[10px] uppercase tracking-wide text-text-muted/60">Post-trip Notes</span>}
+                        {showPostTripNotes && <span className="text-[10px] uppercase tracking-wide text-text-muted/60">Post-trip Notes</span>}
                         <span />
                       </div>
 
@@ -319,8 +391,10 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
                           <ItemRow
                             key={item.id}
                             item={item}
-                            isCompleted={isCompleted}
+                            showPostTripNotes={showPostTripNotes}
+                            locked={isLocked}
                             bagOptions={bagOptions}
+                            categoryOptions={existingCategories}
                             onUpdate={updateItem}
                             onDelete={deleteItem}
                           />
@@ -334,6 +408,23 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
           )}
         </div>
       </div>
+
+      {/* Delete category confirmation */}
+      {deletingCategory && (
+        <ConfirmDialog
+          title="Delete Category"
+          message={
+            <>
+              Delete <span className="font-semibold text-text-bright">{deletingCategory}</span> and its{" "}
+              {grouped[deletingCategory]?.length ?? 0}{" "}
+              {(grouped[deletingCategory]?.length ?? 0) === 1 ? "item" : "items"}? This can&apos;t be undone.
+            </>
+          }
+          confirmLabel="Delete category"
+          onConfirm={() => deleteCategory(deletingCategory)}
+          onClose={() => setDeletingCategory(null)}
+        />
+      )}
 
       {/* Share dialog */}
       {showShare && (
