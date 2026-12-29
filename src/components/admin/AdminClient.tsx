@@ -112,12 +112,11 @@ export function AdminClient({ users: initial, currentUserId }: Props) {
   }
 
   return (
-    <div className="p-4 md:p-6 max-w-4xl mx-auto">
+    <div>
       {/* Header */}
-      <div className="flex items-center justify-between mb-6">
+      <div className="flex items-center justify-between mb-4">
         <div>
-          <h1 className="text-lg font-semibold text-text-bright">Users</h1>
-          <p className="text-sm text-text-muted mt-0.5">{users.length} user{users.length !== 1 ? "s" : ""}</p>
+          <p className="text-sm text-text-muted">{users.length} user{users.length !== 1 ? "s" : ""}</p>
         </div>
         <button
           onClick={() => { setShowAdd(true); setFormError(null); }}

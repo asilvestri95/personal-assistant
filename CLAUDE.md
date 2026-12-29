@@ -32,7 +32,7 @@ There is no test suite. Node may not be installed on the host; if `npx` is missi
 
 **Admin.** `User.isAdmin` gates `/admin` (checked in `src/app/(dashboard)/admin/layout.tsx`) and `/api/admin/*` (via `requireAdmin()` in `src/lib/admin.ts`). The dashboard layout re-reads `isAdmin` from the DB rather than trusting the JWT.
 
-**Registration** requires an invite code. Codes are single-use and claimed atomically inside a transaction in `src/app/api/auth/register/route.ts`.
+**Registration** requires an invite code. Codes are single-use and claimed atomically inside a transaction in `src/app/api/auth/register/route.ts`. Admins manage codes on the Admin page's Invite Codes tab (`/api/admin/invite-codes`): codes are stored uppercase, blank means auto-generate (`generateCode()` in `src/lib/invite-codes.ts`), expiry dates are stored as end of day UTC, and used codes are read-only history. `InviteCode.usedBy` is a plain user id, not a relation.
 
 **Sharing.** `PackingList.shareType` is `PUBLIC` (anyone with `/share/<shareToken>`) or `INVITE_ONLY` (users listed in `PackingListShare`). The public page `src/app/share/[token]/page.tsx` is a read-only server component. Share URLs are built from `NEXT_PUBLIC_APP_URL`, falling back to the request origin. Invite-only lists shared with a user also appear on their `/packing` page (purple `Users` icon, "Shared by <owner>", no copy/delete) and link to the read-only share page.
 
