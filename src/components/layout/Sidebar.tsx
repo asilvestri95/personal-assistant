@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Package, CreditCard, Bookmark, Globe, UserRound, LogOut, ChevronRight, ShieldCheck, Menu, X } from "lucide-react";
+import { LayoutDashboard, Package, CreditCard, Bookmark, Globe, UserRound, LogOut, ChevronRight, ShieldCheck, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -64,6 +64,21 @@ export function Sidebar({ user, isAdmin }: SidebarProps) {
 
         {/* Nav */}
         <nav className="flex-1 py-2 overflow-y-auto">
+          {/* Dashboard sits on its own above the apps */}
+          <div className="px-2 mb-2">
+            <Link
+              href="/dashboard"
+              className={cn(
+                "flex items-center gap-2 px-2 py-1.5 rounded text-sm transition-colors",
+                pathname.startsWith("/dashboard") ? "bg-bg-active text-text-bright" : "text-text-muted hover:text-text hover:bg-bg-hover"
+              )}
+            >
+              <LayoutDashboard className="w-4 h-4 shrink-0" />
+              <span className="truncate">Dashboard</span>
+              {pathname.startsWith("/dashboard") && <ChevronRight className="w-3 h-3 ml-auto shrink-0" />}
+            </Link>
+          </div>
+
           <div className="px-2 mb-1">
             <p className="text-[10px] uppercase tracking-widest text-text-muted px-2 py-1">Apps</p>
             {NAV.map(({ label, href, icon: Icon }) => {
