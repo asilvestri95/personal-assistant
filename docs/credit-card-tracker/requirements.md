@@ -128,7 +128,7 @@ The strip also shows **"Benefits left: $X"** as a reminder of unclaimed money.
 ## 7. Data model (proposed)
 
 ```
-CreditCard      id, userId, name, issuer?, last4?, pointsName?, pointValueCents (Decimal, default 1.0), notes?, timestamps
+CreditCard      id, userId, name, issuer?, last4?, rewardCurrency (CASH | POINTS | MILES), notes?, timestamps
 CreditCardShare id, cardId, userId, permission (VIEW | EDIT), createdAt      @@unique([cardId, userId])
 CardYear        id, cardId, year (Int), pointValueCents?                     @@unique([cardId, year])
 CardFee         id, cardYearId, description, type (FEE | DISCOUNT), amount (Decimal), sortOrder

@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { ChevronLeft, CreditCard, Pencil, Plus, Share2, Trash2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { fmtMoney, fmtSigned, yearSummary, type BenefitRow, type YearData } from "@/lib/cards-math";
+import { CURRENCY_LABELS, fmtMoney, fmtSigned, yearSummary, type BenefitRow, type YearData } from "@/lib/cards-math";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { BenefitsSection, EarnSection, FeesSection, OffersSection, type SectionApi, type SectionKey } from "./sections";
 import { UsageDialog } from "./UsageDialog";
@@ -36,7 +36,7 @@ function pickYear(years: YearData[], wanted: number | null): number | null {
 }
 
 export function CardDetail({ card: initial, shares: initialShares, initialYear }: Props) {
-  const [info, setInfo] = useState({ name: initial.name, issuer: initial.issuer, last4: initial.last4, pointsName: initial.pointsName });
+  const [info, setInfo] = useState({ name: initial.name, issuer: initial.issuer, last4: initial.last4, rewardCurrency: initial.rewardCurrency });
   const [years, setYears] = useState(initial.years);
   const [selected, setSelected] = useState(() => pickYear(initial.years, initialYear));
   const [shares, setShares] = useState(initialShares);
@@ -77,10 +77,14 @@ export function CardDetail({ card: initial, shares: initialShares, initialYear }
   const api: SectionApi = {
     canEdit,
     newRowId,
+    currency: info.rewardCurrency,
     async add(section) {
       if (!year) return;
       const field = FIELD[section];
-      const { ok, data } = await send(`/api/card-years/${year.id}/${section}`, "POST", { sortOrder: year[field].length });
+      const body: Record<string, unknown> = { sortOrder: year[field].length };
+      // New earn rows and offers default to the card's currency
+      if (section === "earn" || section === "offers") body.rewardType = info.rewardCurrency === "CASH" ? "CASH" : "POINTS";
+      const { ok, data } = await send(`/api/card-years/${year.id}/${section}`, "POST", body);
       if (!ok) return;
       updateRows(year.id, section, (rows) => [...rows, data]);
       setNewRowId(data.id);
@@ -156,7 +160,7 @@ export function CardDetail({ card: initial, shares: initialShares, initialYear }
             </div>
             <div className="flex flex-wrap gap-x-3 text-xs text-text-muted">
               {(info.issuer || info.last4) && <span>{[info.issuer, info.last4 && `··${info.last4}`].filter(Boolean).join(" ")}</span>}
-              <span>{info.pointsName || "Cash back"}</span>
+              <span>{info.rewardCurrency === "CASH" ? "Cash back" : CURRENCY_LABELS[info.rewardCurrency]}</span>
               {!isOwner && (
                 <span className="flex items-center gap-1 text-accent-purple">
                   <Users className="w-3 h-3" />
@@ -251,7 +255,7 @@ export function CardDetail({ card: initial, shares: initialShares, initialYear }
         />
       )}
       {dialog === "year" && (
-        <NewYearDialog cardName={info.name} years={years} initialYear={nextYear} onCreate={createYear} onClose={() => setDialog(null)} />
+        <NewYearDialog cardName={info.name} years={years} initialYear={nextYear} showPointValue={info.rewardCurrency !== "CASH"} onCreate={createYear} onClose={() => setDialog(null)} />
       )}
       {dialog === "share" && (
         <CardShareDialog cardId={initial.id} cardName={info.name} shares={shares} onChange={setShares} onClose={() => setDialog(null)} />
@@ -259,13 +263,13 @@ export function CardDetail({ card: initial, shares: initialShares, initialYear }
       {dialog === "edit" && (
         <CardFormDialog
           mode="edit"
-          initial={{ name: info.name, issuer: info.issuer ?? "", last4: info.last4 ?? "", pointsName: info.pointsName ?? "" }}
+          initial={{ name: info.name, issuer: info.issuer ?? "", last4: info.last4 ?? "", rewardCurrency: info.rewardCurrency }}
           onClose={() => setDialog(null)}
           onSubmit={async (v) => {
-            const body = { name: v.name, issuer: v.issuer, last4: v.last4, pointsName: v.pointsName };
+            const body = { name: v.name, issuer: v.issuer, last4: v.last4, rewardCurrency: v.rewardCurrency };
             const { ok, data } = await send(`/api/cards/${initial.id}`, "PATCH", body);
             if (!ok) return data.error ?? "Could not save";
-            setInfo({ name: data.name, issuer: data.issuer, last4: data.last4, pointsName: data.pointsName });
+            setInfo({ name: data.name, issuer: data.issuer, last4: data.last4, rewardCurrency: data.rewardCurrency });
             setDialog(null);
             return null;
           }}

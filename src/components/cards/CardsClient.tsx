@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { CreditCard, Plus, Trash2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { fmtMoney, fmtSigned, yearSummary } from "@/lib/cards-math";
+import { CURRENCY_LABELS, fmtMoney, fmtSigned, yearSummary } from "@/lib/cards-math";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { CardFormDialog } from "./CardFormDialog";
 import { chipColor, ownerLabel, type CardInfo } from "./types";
@@ -192,6 +192,7 @@ function CardTable({
                     </span>
                   )}
                   {(card.issuer || card.last4) && <span>{[card.issuer, card.last4 && `··${card.last4}`].filter(Boolean).join(" ")}</span>}
+                  <span>{card.rewardCurrency === "CASH" ? "Cash back" : CURRENCY_LABELS[card.rewardCurrency]}</span>
                   {s && s.benefitsLeft > 0 && <span className="text-accent-yellow">{fmtMoney(s.benefitsLeft)} benefits left</span>}
                   {!y && (
                     <>

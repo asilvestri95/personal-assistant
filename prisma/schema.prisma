@@ -211,6 +211,12 @@ enum OfferStatus {
   EXPIRED
 }
 
+enum RewardCurrency {
+  CASH
+  POINTS
+  MILES
+}
+
 enum CardSharePermission {
   VIEW
   EDIT
@@ -222,7 +228,7 @@ model CreditCard {
   name       String
   issuer     String?
   last4      String?
-  pointsName String?
+  rewardCurrency RewardCurrency @default(POINTS)
   notes      String?  @db.Text
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt

@@ -1,4 +1,4 @@
-import type { YearData } from "@/lib/cards-math";
+import type { Currency, YearData } from "@/lib/cards-math";
 
 export type Role = "OWNER" | "EDIT" | "VIEW";
 
@@ -7,7 +7,7 @@ export interface CardInfo {
   name: string;
   issuer: string | null;
   last4: string | null;
-  pointsName: string | null;
+  rewardCurrency: Currency;
   role: Role;
   owner: { name: string | null; email: string };
   years: YearData[];

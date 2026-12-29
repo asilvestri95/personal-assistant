@@ -4,9 +4,9 @@ import { useState } from "react";
 import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  benefitStats, earnValueCents, fmtMoney, fmtPoints, FREQUENCY_LABELS, offerValueCents,
+  benefitStats, CURRENCY_LABELS, earnValueCents, fmtMoney, fmtPoints, FREQUENCY_LABELS, offerValueCents, pointUnit,
   periodCount, periodLabel, periodName, periodState, yearSummary,
-  type BenefitRow, type EarnRow, type FeeRow, type Frequency, type OfferRow, type YearData,
+  type BenefitRow, type Currency, type EarnRow, type FeeRow, type Frequency, type OfferRow, type YearData,
 } from "@/lib/cards-math";
 import { DecimalCell, MLabel, MoneyCell, TextCell, WholeCell, inlineSelectClass } from "./cells";
 
@@ -15,6 +15,7 @@ export type SectionKey = "fees" | "benefits" | "earn" | "offers";
 export interface SectionApi {
   canEdit: boolean;
   newRowId: string | null;
+  currency: Currency;
   add: (section: SectionKey) => void;
   patch: (section: SectionKey, id: string, data: Record<string, unknown>) => void;
   remove: (section: SectionKey, id: string) => void;
@@ -286,26 +287,32 @@ export function EarnSection({
   onPointValue: (cents: number) => void;
 }) {
   const s = yearSummary(year, new Date());
+  const unit = pointUnit(api.currency);
+  const pointsWord = api.currency === "MILES" ? "Miles" : "Points";
   const hasPoints = year.earnRates.some((r) => r.rewardType === "POINTS") || year.offers.some((o) => o.rewardType === "POINTS");
+  // Cash cards skip the point value unless a points row was added anyway
+  const showPointValue = api.currency !== "CASH" || hasPoints;
   return (
     <SectionCard
-      title="Cash / Points Back"
-      summary={<>{s.points > 0 && <>{fmtPoints(s.points)} · </>}<span className="text-text-bright">{fmtMoney(s.rewards)}</span></>}
+      title={api.currency === "CASH" ? "Cash Back" : `Cash / ${pointsWord} Back`}
+      summary={<>{s.points > 0 && <>{fmtPoints(s.points, unit)} · </>}<span className="text-text-bright">{fmtMoney(s.rewards)}</span></>}
       addLabel="Add spend category"
       onAdd={() => api.add("earn")}
       canEdit={api.canEdit}
-      footnote="Points: 5 = 5 pts per $1 · Cash: 5 = 5% back · edit spend or earned and the other updates"
+      footnote={`${api.currency === "CASH" ? "" : `${pointsWord}: 5 = 5 ${unit} per $1 · `}Cash: 5 = 5% back · edit spend or earned and the other updates`}
     >
+      {showPointValue && (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-4 py-2 border-b border-border text-xs text-text-muted">
-        <span>Point value</span>
+        <span>{api.currency === "MILES" ? "Mile" : "Point"} value</span>
         <div className="w-20 bg-bg-tertiary border border-border rounded px-2">
           <DecimalCell value={year.pointValueCents} onCommit={onPointValue} readOnly={!api.canEdit} className="mx-0" ariaLabel="Point value in cents" />
         </div>
-        <span>¢ per point</span>
+        <span>¢ per {api.currency === "MILES" ? "mile" : "point"}</span>
         <span className="text-text-muted/70">
-          · {hasPoints ? `used for all points on this card in ${year.year}` : "only used for points rows and offers"}
+          · {hasPoints ? `used for all ${unit === "miles" ? "miles" : "points"} on this card in ${year.year}` : `only used for ${pointsWord.toLowerCase()} rows and offers`}
         </span>
       </div>
+      )}
       <div className={cn("hidden xl:grid gap-x-3 px-4 py-1.5 border-b border-border", EARN_GRID)}>
         <span className={colHead}>Spend category</span>
         <span className={cn(colHead, "text-right")}>Rate</span>
@@ -321,7 +328,7 @@ export function EarnSection({
         <div className={cn("grid gap-x-3 gap-y-1 px-4 py-2 border-b border-border text-sm font-semibold text-text-bright", EARN_GRID)}>
           <span className="col-span-3 xl:col-span-3">Total</span>
           <span className="xl:text-right"><MLabel>Spend</MLabel>{fmtMoney(s.spend)}</span>
-          <span className="xl:text-right"><MLabel>Points</MLabel>{s.points > 0 ? fmtPoints(s.points) : "—"}</span>
+          <span className="xl:text-right"><MLabel>{pointsWord}</MLabel>{s.points > 0 ? fmtPoints(s.points, unit) : "—"}</span>
           <span className="xl:text-right"><MLabel>Value</MLabel>{fmtMoney(s.rewards)}</span>
         </div>
       )}
@@ -344,8 +351,8 @@ function EarnLine({ row, pointValue, api }: { row: EarnRow; pointValue: number; 
       </div>
       <div className="order-4 xl:order-none">
         <select className={cn(inlineSelectClass, isPoints ? "text-text-link" : "text-accent-green", "text-xs")} value={row.rewardType} disabled={ro} onChange={(e) => set({ rewardType: e.target.value })} aria-label="Reward type">
-          <option value="POINTS">Points</option>
-          <option value="CASH">Cash</option>
+          <option value="POINTS">{api.currency === "MILES" ? "Miles" : "Points"}</option>
+          <option value="CASH">{CURRENCY_LABELS.CASH}</option>
         </select>
       </div>
       <div className="order-5 xl:order-none flex items-center xl:justify-end">
@@ -355,7 +362,7 @@ function EarnLine({ row, pointValue, api }: { row: EarnRow; pointValue: number; 
       <div className="order-6 xl:order-none flex items-center xl:justify-end">
         <MLabel>Earned</MLabel>
         {isPoints ? (
-          <WholeCell value={row.earned} suffix="pts" onCommit={(v) => set({ earned: v })} readOnly={ro || row.rate <= 0} className="xl:text-right" ariaLabel="Points earned" />
+          <WholeCell value={row.earned} suffix={pointUnit(api.currency)} onCommit={(v) => set({ earned: v })} readOnly={ro || row.rate <= 0} className="xl:text-right" ariaLabel="Points earned" />
         ) : (
           <MoneyCell value={row.earned} onCommit={(v) => set({ earned: v })} readOnly={ro || row.rate <= 0} className="xl:text-right" ariaLabel="Cash earned" />
         )}
@@ -439,14 +446,14 @@ function OfferLine({ offer, pointValue, api }: { offer: OfferRow; pointValue: nu
           onChange={(e) => set({ rewardType: e.target.value, amount: 0 })}
           aria-label="Reward type"
         >
-          <option value="CASH">Cash</option>
-          <option value="POINTS">Points</option>
+          <option value="CASH">{CURRENCY_LABELS.CASH}</option>
+          <option value="POINTS">{api.currency === "MILES" ? "Miles" : "Points"}</option>
         </select>
       </div>
       <div className="order-4 xl:order-none flex items-center xl:justify-end">
         <MLabel>Amount</MLabel>
         {isPoints ? (
-          <WholeCell value={offer.amount} suffix="pts" onCommit={(v) => set({ amount: v })} readOnly={ro} className="xl:text-right" ariaLabel="Points" />
+          <WholeCell value={offer.amount} suffix={pointUnit(api.currency)} onCommit={(v) => set({ amount: v })} readOnly={ro} className="xl:text-right" ariaLabel="Points" />
         ) : (
           <MoneyCell value={offer.amount} onCommit={(v) => set({ amount: v })} readOnly={ro} className="xl:text-right" ariaLabel="Cash amount" />
         )}

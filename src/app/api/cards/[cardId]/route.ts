@@ -7,7 +7,7 @@ const schema = z.object({
   name: z.string().trim().min(1).max(100).optional(),
   issuer: z.string().trim().max(100).optional().nullable(),
   last4: z.string().regex(/^\d{4}$/).optional().nullable().or(z.literal("")),
-  pointsName: z.string().trim().max(100).optional().nullable(),
+  rewardCurrency: z.enum(["CASH", "POINTS", "MILES"]).optional(),
   notes: z.string().max(5000).optional().nullable(),
 });
 
@@ -28,7 +28,7 @@ export async function PATCH(req: Request, { params }: Params) {
       ...(d.name !== undefined && { name: d.name }),
       ...(d.issuer !== undefined && { issuer: d.issuer || null }),
       ...(d.last4 !== undefined && { last4: d.last4 || null }),
-      ...(d.pointsName !== undefined && { pointsName: d.pointsName || null }),
+      ...(d.rewardCurrency !== undefined && { rewardCurrency: d.rewardCurrency }),
       ...(d.notes !== undefined && { notes: d.notes || null }),
     },
   });

@@ -3,6 +3,14 @@
 
 export type Frequency = "MONTHLY" | "QUARTERLY" | "SEMIANNUAL" | "ANNUAL";
 export type Reward = "CASH" | "POINTS";
+export type Currency = "CASH" | "POINTS" | "MILES";
+
+export const CURRENCY_LABELS: Record<Currency, string> = { CASH: "Cash", POINTS: "Points", MILES: "Miles" };
+
+// Unit shown after point amounts: "pts" or "miles"
+export function pointUnit(c: Currency): string {
+  return c === "MILES" ? "miles" : "pts";
+}
 
 export interface FeeRow { id: string; description: string; type: "FEE" | "DISCOUNT"; amountCents: number }
 export interface UsageRow { period: number; amountCents: number }
@@ -126,8 +134,8 @@ export function fmtSigned(cents: number): string {
   return (cents > 0 ? "+" : cents < 0 ? "−" : "") + money.format(Math.abs(cents) / 100);
 }
 
-export function fmtPoints(points: number): string {
-  return `${int.format(points)} pts`;
+export function fmtPoints(points: number, unit = "pts"): string {
+  return `${int.format(points)} ${unit}`;
 }
 
 export function fmtInt(n: number): string {
@@ -143,7 +151,7 @@ export function parseMoney(value: string): number | null {
 
 // "12,000" → 12000; null when not a whole number >= 0
 export function parseWhole(value: string): number | null {
-  const cleaned = value.replace(/[,\s]/g, "").replace(/pts?$/i, "");
+  const cleaned = value.replace(/[,\s]/g, "").replace(/(pts?|miles?)$/i, "");
   return /^\d+$/.test(cleaned) ? parseInt(cleaned, 10) : null;
 }
 

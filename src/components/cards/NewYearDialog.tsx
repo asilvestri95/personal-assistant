@@ -9,11 +9,12 @@ interface Props {
   cardName: string;
   years: YearData[];
   initialYear: number;
+  showPointValue: boolean;
   onCreate: (year: number) => Promise<string | null>;
   onClose: () => void;
 }
 
-export function NewYearDialog({ cardName, years, initialYear, onCreate, onClose }: Props) {
+export function NewYearDialog({ cardName, years, initialYear, showPointValue, onCreate, onClose }: Props) {
   const existing = new Set(years.map((y) => y.year));
   const thisYear = new Date().getFullYear();
   const lo = Math.min(thisYear - 5, ...years.map((y) => y.year - 1));
@@ -53,7 +54,7 @@ export function NewYearDialog({ cardName, years, initialYear, onCreate, onClose 
               <Item ok>{source.fees.length} fee/discount rows <span className="text-text-muted">(edit amounts after)</span></Item>
               <Item ok>{source.benefits.length} benefits <span className="text-text-muted">(usage reset to $0)</span></Item>
               <Item ok>{source.earnRates.length} spend categories <span className="text-text-muted">(spend reset to $0)</span></Item>
-              <Item ok>Point value {source.pointValueCents}¢</Item>
+              {showPointValue && <Item ok>Point value {source.pointValueCents}¢</Item>}
               <Item>Offers are <b>not</b> copied</Item>
             </ul>
           </>

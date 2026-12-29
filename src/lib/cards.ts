@@ -57,7 +57,7 @@ export async function requireCardYear(yearId: string, need: Need) {
 
 // Prisma rows → the plain shape the cards client components use
 type CardWithYears = {
-  id: string; userId: string; name: string; issuer: string | null; last4: string | null; pointsName: string | null;
+  id: string; userId: string; name: string; issuer: string | null; last4: string | null; rewardCurrency: "CASH" | "POINTS" | "MILES";
   user: { name: string | null; email: string };
   shares: { permission: "VIEW" | "EDIT" }[];
   years: {
@@ -76,7 +76,7 @@ export function toCardInfo(card: CardWithYears, userId: string) {
     name: card.name,
     issuer: card.issuer,
     last4: card.last4,
-    pointsName: card.pointsName,
+    rewardCurrency: card.rewardCurrency,
     role,
     owner: card.user,
     years: card.years,

@@ -7,7 +7,7 @@ const schema = z.object({
   name: z.string().trim().min(1).max(100),
   issuer: z.string().trim().max(100).optional().nullable(),
   last4: z.string().regex(/^\d{4}$/).optional().nullable().or(z.literal("")),
-  pointsName: z.string().trim().max(100).optional().nullable(),
+  rewardCurrency: z.enum(["CASH", "POINTS", "MILES"]).default("POINTS"),
   pointValueCents: z.number().min(0).max(100).default(1),
   year: z.number().int().min(2000).max(2100),
 });
@@ -26,7 +26,7 @@ export async function POST(req: Request) {
       name: card.name,
       issuer: card.issuer || null,
       last4: card.last4 || null,
-      pointsName: card.pointsName || null,
+      rewardCurrency: card.rewardCurrency,
       years: { create: { year, pointValueCents } },
     },
   });
