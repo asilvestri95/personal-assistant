@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-A self-hosted personal productivity hub (Next.js 15 App Router + Prisma/Postgres + NextAuth v5). The first and only app so far is **Packing Lists**; the sidebar's `NAV` array in `src/components/layout/Sidebar.tsx` is where future apps get added.
+A self-hosted personal productivity hub (Next.js 15 App Router + Prisma/Postgres + NextAuth v5). Apps: **Packing Lists** (`/packing`) and **Credit Card Tracker** (`/cards`); the sidebar's `NAV` array in `src/components/layout/Sidebar.tsx` is where future apps get added.
 
 ## Commands
 
@@ -39,6 +39,8 @@ There is no test suite. Node may not be installed on the host; if `npx` is missi
 **Bags.** Saved bags live in the `Bag` table (per user, unique name) and are managed on the Defaults page's Bags tab. `PackingListItem.bag` is deliberately a plain string, not a foreign key, so one-time custom bags work and renaming or deleting a saved bag never alters existing lists. `BagSelect` merges saved bags with one-time bags already used in the list.
 
 **List status.** `PackingList.status` is set manually and is mostly a label. `TRAVELING` and `COMPLETED` show post-trip notes (per item, and in the list-level collapsible "Trip notes" section). `PLANNING` shows a delete-category button in each category header (confirmed via `ConfirmDialog`, bulk `DELETE /api/packing/lists/[listId]/items` with `itemIds`). `COMPLETED` also locks the list in the UI only (not the API): item name, qty, bag, pre-trip notes (item and trip) and category become read-only, and items can't be added. Gathered/packed and post-trip notes stay editable. Copies always reset to `PLANNING`, keep pre-trip notes (item and trip), and clear gathered/packed and post-trip notes.
+
+**Credit Card Tracker.** Spec in `docs/credit-card-tracker/requirements.md`. A `CreditCard` has calendar `CardYear`s; each year owns fees, benefits (+ per-period `BenefitUsage`), earn rates and offers. `CreditCard.rewardCurrency` is `CASH | POINTS | MILES` (cash cards hide the point value; miles only relabel points). Money is integer cents; `CardEarnRate.earned` and `CardOffer.amount` are points for `POINTS` rows and cents for `CASH`. All math (benefit used/left/missed, summaries, spend↔earned) lives in `src/lib/cards-math.ts`, shared by client and server; editing an earn row's `earned` back-solves `spendCents`, any other change recomputes `earned`. Starting a year copies fees, benefits (no usage) and earn rates (spend reset) from the closest earlier year; offers are never copied. Cards are shared per user with `VIEW`/`EDIT` (`CreditCardShare`); card routes don't use the `findFirst({ id, userId })` pattern but `requireCard`/`requireCardYear` from `src/lib/cards.ts` (view / edit / owner). Only owners edit card details, delete cards or years, and manage sharing. Row CRUD is one generic route: `/api/card-years/[yearId]/[section]/[rowId]` with section `fees|benefits|earn|offers`. The wide card sections switch to their table layout at `xl` (fees at `lg`).
 
 **Dates.** Trip dates come from `<input type="date">` and are stored as midnight UTC. `formatDate()` in `src/lib/utils.ts` formats in UTC on purpose; local-time formatting shows the previous day for US users.
 
