@@ -38,7 +38,7 @@ export default async function DashboardPage() {
           select: {
             year: true,
             benefits: {
-              select: { id: true, name: true, frequency: true, amountCents: true, usages: { select: { period: true, amountCents: true } } },
+              select: { id: true, name: true, frequency: true, amountCents: true, notExpected: true, usages: { select: { period: true, amountCents: true } } },
               orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
             },
             offers: {

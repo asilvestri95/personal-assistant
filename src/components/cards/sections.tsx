@@ -1,14 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronRight, Pencil, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
-  benefitStats, CURRENCY_LABELS, earnValueCents, fmtMoney, fmtPoints, FREQUENCY_LABELS, offerValueCents, pointUnit,
-  periodCount, periodLabel, periodName, periodState, yearSummary,
-  type BenefitRow, type Currency, type EarnRow, type FeeRow, type Frequency, type OfferRow, type YearData,
+  benefitStats, CURRENCY_LABELS, earnValueCents, fmtMoney, fmtPoints, offerValueCents, pointUnit,
+  periodCount, periodLabel, periodName, periodState, PERIOD_UNITS, yearSummary,
+  type BenefitRow, type Currency, type EarnRow, type FeeRow, type OfferRow, type YearData,
 } from "@/lib/cards-math";
 import { DecimalCell, MLabel, MoneyCell, TextCell, WholeCell, inlineSelectClass } from "./cells";
+import { BenefitDialog } from "./BenefitDialog";
 
 export type SectionKey = "fees" | "benefits" | "earn" | "offers";
 
@@ -142,7 +143,7 @@ function FeeLine({ fee, api }: { fee: FeeRow; api: SectionApi }) {
 // ---------- Benefits ----------
 
 const BEN_GRID =
-  "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_28px] xl:grid-cols-[minmax(0,1fr)_112px_100px_316px_80px_80px_80px_32px]";
+  "grid-cols-[minmax(0,1fr)_minmax(0,1fr)_28px] xl:grid-cols-[minmax(0,1fr)_130px_316px_80px_80px_80px_32px]";
 
 export function BenefitsSection({ year, api }: { year: YearData; api: SectionApi }) {
   const today = new Date();
@@ -171,7 +172,6 @@ export function BenefitsSection({ year, api }: { year: YearData; api: SectionApi
       </div>
       <div className={cn("hidden xl:grid gap-x-3 px-4 py-1.5 border-b border-border", BEN_GRID)}>
         <span className={colHead}>Benefit</span>
-        <span className={colHead}>Frequency</span>
         <span className={cn(colHead, "text-right")}>Per period</span>
         <span className={colHead}>{api.canEdit ? "Periods (click to record use)" : "Periods"}</span>
         <span className={cn(colHead, "text-right")}>Used</span>
@@ -183,7 +183,7 @@ export function BenefitsSection({ year, api }: { year: YearData; api: SectionApi
       {year.benefits.map((b) => <BenefitLine key={b.id} benefit={b} year={year.year} today={today} api={api} />)}
       {year.benefits.length > 0 && (
         <div className={cn("grid gap-x-3 gap-y-1 px-4 py-2 border-b border-border text-sm font-semibold text-text-bright", BEN_GRID)}>
-          <span className="col-span-3 xl:col-span-4">Total · {fmtMoney(s.benefitsAvailable)} available</span>
+          <span className="col-span-3 xl:col-span-3">Total · {fmtMoney(s.benefitsAvailable)} available</span>
           <span className="xl:text-right text-accent-green"><MLabel>Used</MLabel>{fmtMoney(s.benefitsUsed)}</span>
           <span className="xl:text-right text-accent-yellow"><MLabel>Left</MLabel>{fmtMoney(s.benefitsLeft)}</span>
           <span className={cn("xl:text-right", s.benefitsMissed ? "text-status-error" : "text-text-muted")}><MLabel>Missed</MLabel>{fmtMoney(s.benefitsMissed)}</span>
@@ -215,25 +215,22 @@ function BenefitLine({ benefit, year, today, api }: { benefit: BenefitRow; year:
   const set = (data: Record<string, unknown>) => api.patch("benefits", benefit.id, data);
   const stats = benefitStats(benefit, year, today);
   const n = periodCount(benefit.frequency);
-
-  function changeFrequency(frequency: Frequency) {
-    if (benefit.usages.length > 0 && !confirm("Changing the frequency clears the usage recorded for this benefit. Continue?")) return;
-    set({ frequency });
-  }
+  // New benefits open the edit popup so frequency and amount get set right away
+  const [editing, setEditing] = useState(api.newRowId === benefit.id && !ro);
 
   return (
     <div className={cn(rowBase, BEN_GRID)}>
-      <div className="order-1 col-span-2 xl:col-span-1 xl:order-none min-w-0">
-        <TextCell value={benefit.name} onCommit={(v) => set({ name: v })} readOnly={ro} autoFocus={api.newRowId === benefit.id} className="text-text" ariaLabel="Benefit name" />
+      <div className="order-1 col-span-2 xl:col-span-1 xl:order-none min-w-0 flex items-center gap-2">
+        <TextCell value={benefit.name} onCommit={(v) => set({ name: v })} readOnly={ro} className="text-text" ariaLabel="Benefit name" />
+        {benefit.notExpected && (
+          <span className="badge-gray shrink-0 text-[10px] py-0" title="Not expected to use: hidden from the dashboard's about-to-expire list">Not expected</span>
+        )}
       </div>
-      <div className="order-3 xl:order-none">
-        <select className={cn(inlineSelectClass, "text-text-muted text-xs")} value={benefit.frequency} disabled={ro} onChange={(e) => changeFrequency(e.target.value as Frequency)} aria-label="Frequency">
-          {Object.entries(FREQUENCY_LABELS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
-        </select>
-      </div>
-      <div className="order-4 col-span-2 xl:col-span-1 xl:order-none flex items-center xl:justify-end">
+      {/* Per period: read-only here, edited in the popup */}
+      <div className="order-3 col-span-3 xl:col-span-1 xl:order-none flex items-center xl:justify-end text-sm tabular-nums">
         <MLabel>Per period</MLabel>
-        <MoneyCell value={benefit.amountCents} onCommit={(v) => set({ amountCents: v })} readOnly={ro} className="xl:text-right max-w-[7rem]" ariaLabel="Amount per period" />
+        <span className="text-text">{fmtMoney(benefit.amountCents)}</span>
+        <span className="text-text-muted text-xs ml-1">/{PERIOD_UNITS[benefit.frequency]}</span>
       </div>
       <div className="order-5 col-span-3 xl:col-span-1 xl:order-none flex gap-0.5">
         {Array.from({ length: n }, (_, i) => i + 1).map((p) => {
@@ -268,8 +265,20 @@ function BenefitLine({ benefit, year, today, api }: { benefit: BenefitRow; year:
       <div className="order-7 col-span-2 xl:col-span-1 xl:order-none text-sm xl:text-right text-accent-yellow"><MLabel>Left</MLabel>{fmtMoney(stats.left)}</div>
       <div className={cn("order-8 col-span-3 xl:col-span-1 xl:order-none text-sm xl:text-right", stats.missed ? "text-status-error" : "text-text-muted")}><MLabel>Missed</MLabel>{fmtMoney(stats.missed)}</div>
       <div className="order-2 xl:order-none flex justify-end">
-        {!ro && <DeleteButton onClick={() => api.remove("benefits", benefit.id)} label="Delete benefit" />}
+        {!ro && (
+          <button onClick={() => setEditing(true)} className="vscode-btn-ghost p-1 reveal-on-hover" title="Edit benefit" aria-label="Edit benefit">
+            <Pencil className="w-3.5 h-3.5" />
+          </button>
+        )}
       </div>
+      {editing && (
+        <BenefitDialog
+          benefit={benefit}
+          onSave={(patch) => set(patch)}
+          onDelete={() => api.remove("benefits", benefit.id)}
+          onClose={() => setEditing(false)}
+        />
+      )}
     </div>
   );
 }

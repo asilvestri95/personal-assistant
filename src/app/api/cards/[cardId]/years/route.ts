@@ -37,7 +37,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ cardId:
       },
       benefits: {
         create: (source?.benefits ?? []).map((b) => ({
-          name: b.name, frequency: b.frequency, amountCents: b.amountCents, sortOrder: b.sortOrder,
+          name: b.name, frequency: b.frequency, amountCents: b.amountCents, notExpected: b.notExpected, sortOrder: b.sortOrder,
         })),
       },
       earnRates: {

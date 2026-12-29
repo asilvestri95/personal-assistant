@@ -15,6 +15,7 @@ export const sectionSchemas = {
     name: z.string().trim().min(1).max(200),
     frequency: z.enum(["MONTHLY", "QUARTERLY", "SEMIANNUAL", "ANNUAL"]),
     amountCents: money,
+    notExpected: z.boolean(),
     sortOrder: z.number().int(),
   }),
   earn: z.object({

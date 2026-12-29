@@ -71,6 +71,7 @@ function Highlights({ data, today }: { data: DashboardData; today: Date }) {
     const yr = card.years.find((y) => y.year === today.getFullYear());
     if (!yr) return [];
     return yr.benefits.flatMap((b) => {
+      if (b.notExpected) return []; // marked "not expected to use"
       const months = 12 / periodCount(b.frequency);
       const period = Math.floor(today.getMonth() / months) + 1;
       const used = Math.min(b.usages.find((u) => u.period === period)?.amountCents ?? 0, b.amountCents);

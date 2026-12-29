@@ -63,7 +63,7 @@ type CardWithYears = {
   years: {
     id: string; year: number; pointValueCents: number;
     fees: { id: string; description: string; type: "FEE" | "DISCOUNT"; amountCents: number }[];
-    benefits: { id: string; name: string; frequency: "MONTHLY" | "QUARTERLY" | "SEMIANNUAL" | "ANNUAL"; amountCents: number; usages: { period: number; amountCents: number }[] }[];
+    benefits: { id: string; name: string; frequency: "MONTHLY" | "QUARTERLY" | "SEMIANNUAL" | "ANNUAL"; amountCents: number; notExpected: boolean; usages: { period: number; amountCents: number }[] }[];
     earnRates: { id: string; category: string; rate: number; rewardType: "CASH" | "POINTS"; spendCents: number; earned: number }[];
     offers: { id: string; description: string; rewardType: "CASH" | "POINTS"; amount: number; status: "ACTIVE" | "EARNED" | "EXPIRED"; expiresAt: Date | null }[];
   }[];

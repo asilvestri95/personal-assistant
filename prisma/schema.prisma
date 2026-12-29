@@ -295,6 +295,8 @@ model CardBenefit {
   name        String
   frequency   BenefitFrequency @default(MONTHLY)
   amountCents Int              @default(0)
+  // Not expected to use: still counted on the card, but never flagged as "about to expire"
+  notExpected Boolean          @default(false)
   sortOrder   Int              @default(0)
   createdAt   DateTime         @default(now())
 

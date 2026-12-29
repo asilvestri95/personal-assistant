@@ -14,7 +14,7 @@ export function pointUnit(c: Currency): string {
 
 export interface FeeRow { id: string; description: string; type: "FEE" | "DISCOUNT"; amountCents: number }
 export interface UsageRow { period: number; amountCents: number }
-export interface BenefitRow { id: string; name: string; frequency: Frequency; amountCents: number; usages: UsageRow[] }
+export interface BenefitRow { id: string; name: string; frequency: Frequency; amountCents: number; notExpected?: boolean; usages: UsageRow[] }
 export interface EarnRow { id: string; category: string; rate: number; rewardType: Reward; spendCents: number; earned: number }
 export interface OfferRow {
   id: string; description: string; rewardType: Reward; amount: number;
@@ -24,6 +24,14 @@ export interface YearData {
   id: string; year: number; pointValueCents: number;
   fees: FeeRow[]; benefits: BenefitRow[]; earnRates: EarnRow[]; offers: OfferRow[];
 }
+
+// Unit after a per-period amount: "$15.00 /month"
+export const PERIOD_UNITS: Record<Frequency, string> = {
+  MONTHLY: "month",
+  QUARTERLY: "quarter",
+  SEMIANNUAL: "half",
+  ANNUAL: "year",
+};
 
 export const FREQUENCY_LABELS: Record<Frequency, string> = {
   MONTHLY: "Monthly",
