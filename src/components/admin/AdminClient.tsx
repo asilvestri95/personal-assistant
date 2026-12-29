@@ -5,6 +5,7 @@ import {
   Plus, Loader2, Trash2, ShieldCheck, Shield, KeyRound, Copy, Check, X,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 type SafeUser = {
   id: string;
@@ -28,9 +29,7 @@ export function AdminClient({ users: initial, currentUserId }: Props) {
   const [form, setForm] = useState({ name: "", email: "", password: "", isAdmin: false });
   const [creating, setCreating] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
-  const [togglingId, setTogglingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
-  const [resettingId, setResettingId] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState<{ action: "role" | "reset" | "delete"; user: SafeUser } | null>(null);
   const [revealed, setRevealed] = useState<{ email: string; password: string } | null>(null);
   const [copied, setCopied] = useState(false);
 
@@ -62,46 +61,30 @@ export function AdminClient({ users: initial, currentUserId }: Props) {
     }
   }
 
+  // Each action runs from the in-app confirm dialog; a returned string is shown there as the error
   async function toggleAdmin(user: SafeUser) {
-    setTogglingId(user.id);
     const res = await fetch(`/api/admin/users/${user.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ isAdmin: !user.isAdmin }),
     });
-    const data = await res.json();
-    setTogglingId(null);
-    if (res.ok) {
-      setUsers((prev) => prev.map((u) => (u.id === user.id ? data : u)));
-    } else {
-      alert(data.error || "Failed to update user.");
-    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return data.error || "Failed to update user.";
+    setUsers((prev) => prev.map((u) => (u.id === user.id ? data : u)));
   }
 
-  async function handleResetPassword(user: SafeUser) {
-    if (!confirm(`Reset the password for ${user.email}? Their current password will stop working.`)) return;
-    setResettingId(user.id);
+  async function resetPassword(user: SafeUser) {
     const res = await fetch(`/api/admin/users/${user.id}/reset-password`, { method: "POST" });
-    const data = await res.json();
-    setResettingId(null);
-    if (res.ok) {
-      setRevealed({ email: user.email, password: data.password });
-    } else {
-      alert(data.error || "Failed to reset password.");
-    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return data.error || "Failed to reset password.";
+    setRevealed({ email: user.email, password: data.password });
   }
 
-  async function handleDelete(user: SafeUser) {
-    if (!confirm(`Delete ${user.email}? This also deletes all of their packing lists and cannot be undone.`)) return;
-    setDeletingId(user.id);
+  async function deleteUser(user: SafeUser) {
     const res = await fetch(`/api/admin/users/${user.id}`, { method: "DELETE" });
-    setDeletingId(null);
-    if (res.ok) {
-      setUsers((prev) => prev.filter((u) => u.id !== user.id));
-    } else {
-      const data = await res.json().catch(() => ({}));
-      alert(data.error || "Failed to delete user.");
-    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) return data.error || "Failed to delete user.";
+    setUsers((prev) => prev.filter((u) => u.id !== user.id));
   }
 
   function copyPassword() {
@@ -151,14 +134,12 @@ export function AdminClient({ users: initial, currentUserId }: Props) {
                 <span className="order-4 md:order-none col-span-3 md:col-span-1 text-xs text-text-muted truncate">{user.email}</span>
 
                 <button
-                  onClick={() => toggleAdmin(user)}
-                  disabled={isSelf || togglingId === user.id}
+                  onClick={() => setConfirming({ action: "role", user })}
+                  disabled={isSelf}
                   title={isSelf ? "You can't change your own admin status" : user.isAdmin ? "Remove admin access" : "Make admin"}
                   className="order-2 md:order-none flex justify-center disabled:cursor-not-allowed"
                 >
-                  {togglingId === user.id ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-text-muted" />
-                  ) : user.isAdmin ? (
+                  {user.isAdmin ? (
                     <span className="badge-green flex items-center gap-1"><ShieldCheck className="w-3 h-3" /> Admin</span>
                   ) : (
                     <span className="badge-gray flex items-center gap-1"><Shield className="w-3 h-3" /> User</span>
@@ -169,20 +150,19 @@ export function AdminClient({ users: initial, currentUserId }: Props) {
 
                 <div className="order-3 md:order-none flex items-center justify-end gap-1 reveal-on-hover">
                   <button
-                    onClick={() => handleResetPassword(user)}
-                    disabled={resettingId === user.id}
+                    onClick={() => setConfirming({ action: "reset", user })}
                     className="vscode-btn-ghost p-1"
                     title="Reset password"
                   >
-                    {resettingId === user.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <KeyRound className="w-3.5 h-3.5" />}
+                    <KeyRound className="w-3.5 h-3.5" />
                   </button>
                   <button
-                    onClick={() => handleDelete(user)}
-                    disabled={isSelf || deletingId === user.id}
+                    onClick={() => setConfirming({ action: "delete", user })}
+                    disabled={isSelf}
                     className="vscode-btn-ghost p-1 hover:text-status-error"
                     title={isSelf ? "You can't delete your own account" : "Delete user"}
                   >
-                    {deletingId === user.id ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Trash2 className="w-3.5 h-3.5" />}
+                    <Trash2 className="w-3.5 h-3.5" />
                   </button>
                 </div>
               </div>
@@ -190,6 +170,43 @@ export function AdminClient({ users: initial, currentUserId }: Props) {
           })}
         </div>
       </div>
+
+      {/* Action confirmations */}
+      {confirming?.action === "role" && (
+        <ConfirmDialog
+          title={confirming.user.isAdmin ? "Remove Admin Access" : "Grant Admin Access"}
+          message={
+            confirming.user.isAdmin ? (
+              <><span className="font-semibold text-text-bright">{confirming.user.email}</span> will no longer be able to open the Admin page.</>
+            ) : (
+              <>Make <span className="font-semibold text-text-bright">{confirming.user.email}</span> an admin? They&apos;ll be able to manage users and invite codes.</>
+            )
+          }
+          confirmLabel={confirming.user.isAdmin ? "Remove admin" : "Make admin"}
+          icon={confirming.user.isAdmin ? <Shield className="w-4 h-4" /> : <ShieldCheck className="w-4 h-4" />}
+          onConfirm={() => toggleAdmin(confirming.user)}
+          onClose={() => setConfirming(null)}
+        />
+      )}
+      {confirming?.action === "reset" && (
+        <ConfirmDialog
+          title="Reset Password"
+          message={<>Reset the password for <span className="font-semibold text-text-bright">{confirming.user.email}</span>? Their current password will stop working and a new one will be shown once.</>}
+          confirmLabel="Reset password"
+          icon={<KeyRound className="w-4 h-4" />}
+          onConfirm={() => resetPassword(confirming.user)}
+          onClose={() => setConfirming(null)}
+        />
+      )}
+      {confirming?.action === "delete" && (
+        <ConfirmDialog
+          title="Delete User"
+          message={<>Delete <span className="font-semibold text-text-bright">{confirming.user.email}</span>? This also deletes all of their packing lists, credit cards, bookmarks and domains, and can&apos;t be undone.</>}
+          confirmLabel="Delete user"
+          onConfirm={() => deleteUser(confirming.user)}
+          onClose={() => setConfirming(null)}
+        />
+      )}
 
       {/* Add user modal */}
       {showAdd && (

@@ -4,6 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Plus, Package, MapPin, Calendar, Loader2, Copy, Trash2, Settings, Users } from "lucide-react";
+import { CopyListDialog } from "./CopyListDialog";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { cn, formatDate, getProgress } from "@/lib/utils";
 import type { PackingList } from "@prisma/client";
 
@@ -30,8 +32,8 @@ export function PackingListsClient({ lists: initial, currentUserId }: Props) {
   const [showNew, setShowNew] = useState(false);
   const [form, setForm] = useState({ name: "", destination: "", startDate: "", endDate: "", fromDefaults: true });
   const [creating, setCreating] = useState(false);
-  const [copyingId, setCopyingId] = useState<string | null>(null);
-  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [copying, setCopying] = useState<ListWithCounts | null>(null);
+  const [deleting, setDeleting] = useState<ListWithCounts | null>(null);
 
   async function handleCreate(e: React.FormEvent) {
     e.preventDefault();
@@ -50,25 +52,10 @@ export function PackingListsClient({ lists: initial, currentUserId }: Props) {
     }
   }
 
-  async function handleCopy(list: ListWithCounts) {
-    const name = prompt(`Name for the copy of "${list.name}"?`, `${list.name} (copy)`);
-    if (!name) return;
-    setCopyingId(list.id);
-    const res = await fetch(`/api/packing/lists/${list.id}/copy`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    const data = await res.json();
-    setCopyingId(null);
-    if (res.ok) router.push(`/packing/${data.id}`);
-  }
 
-  async function handleDelete(list: ListWithCounts) {
-    if (!confirm(`Delete "${list.name}"? This cannot be undone.`)) return;
-    setDeletingId(list.id);
-    await fetch(`/api/packing/lists/${list.id}`, { method: "DELETE" });
-    setDeletingId(null);
+  async function deleteList(list: ListWithCounts) {
+    const res = await fetch(`/api/packing/lists/${list.id}`, { method: "DELETE" });
+    if (!res.ok) return "Could not delete the list";
     setLists((prev) => prev.filter((l) => l.id !== list.id));
   }
 
@@ -218,20 +205,18 @@ export function PackingListsClient({ lists: initial, currentUserId }: Props) {
                   {!isShared && (
                   <div className="flex items-center gap-1 shrink-0 reveal-on-hover">
                     <button
-                      onClick={() => handleCopy(list)}
-                      disabled={copyingId === list.id}
+                      onClick={() => setCopying(list)}
                       className="vscode-btn-ghost p-1.5"
                       title="Copy list"
                     >
-                      {copyingId === list.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}
+                      <Copy className="w-4 h-4" />
                     </button>
                     <button
-                      onClick={() => handleDelete(list)}
-                      disabled={deletingId === list.id}
+                      onClick={() => setDeleting(list)}
                       className="vscode-btn-ghost p-1.5 hover:text-status-error"
                       title="Delete list"
                     >
-                      {deletingId === list.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   </div>
                   )}
@@ -240,6 +225,19 @@ export function PackingListsClient({ lists: initial, currentUserId }: Props) {
             );
           })}
         </div>
+      )}
+
+      {deleting && (
+        <ConfirmDialog
+          title="Delete List"
+          message={<>Delete <span className="font-semibold text-text-bright">{deleting.name}</span> and all of its items? This can&apos;t be undone.</>}
+          confirmLabel="Delete list"
+          onConfirm={() => deleteList(deleting)}
+          onClose={() => setDeleting(null)}
+        />
+      )}
+      {copying && (
+        <CopyListDialog list={copying} onCopied={(id) => router.push(`/packing/${id}`)} onClose={() => setCopying(null)} />
       )}
     </div>
   );

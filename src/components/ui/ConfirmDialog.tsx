@@ -8,13 +8,16 @@ interface Props {
   title: string;
   message: React.ReactNode;
   confirmLabel?: string;
-  onConfirm: () => Promise<void>;
+  icon?: React.ReactNode; // defaults to a trash can
+  // Return an error message to keep the dialog open and show it
+  onConfirm: () => Promise<void | string | null>;
   onClose: () => void;
 }
 
 // Destructive-action confirmation popup
-export function ConfirmDialog({ title, message, confirmLabel = "Delete", onConfirm, onClose }: Props) {
+export function ConfirmDialog({ title, message, confirmLabel = "Delete", icon, onConfirm, onClose }: Props) {
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
@@ -26,8 +29,10 @@ export function ConfirmDialog({ title, message, confirmLabel = "Delete", onConfi
 
   async function handleConfirm() {
     setBusy(true);
-    await onConfirm();
+    setError(null);
+    const err = await onConfirm();
     setBusy(false);
+    if (err) return setError(err);
     onClose();
   }
 
@@ -42,10 +47,11 @@ export function ConfirmDialog({ title, message, confirmLabel = "Delete", onConfi
         </div>
         <div className="card-body space-y-4">
           <div className="text-sm text-text">{message}</div>
+          {error && <p className="text-xs text-status-error">{error}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" onClick={onClose} disabled={busy} className="vscode-btn-secondary">Cancel</button>
             <button type="button" onClick={handleConfirm} disabled={busy} className="vscode-btn-danger" autoFocus>
-              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+              {busy ? <Loader2 className="w-4 h-4 animate-spin" /> : icon ?? <Trash2 className="w-4 h-4" />}
               {confirmLabel}
             </button>
           </div>

@@ -14,6 +14,7 @@ import { ItemRow, itemGridClass } from "./ItemRow";
 import { BagSelect } from "./BagSelect";
 import { TripNotes } from "./TripNotes";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { CopyListDialog } from "./CopyListDialog";
 
 type ListWithShares = PackingList & {
   items: PackingListItem[];
@@ -44,6 +45,7 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
   const [items, setItems] = useState(initial.items);
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
   const [showShare, setShowShare] = useState(false);
+  const [showCopy, setShowCopy] = useState(false);
   const [editingHeader, setEditingHeader] = useState(false);
   const [headerForm, setHeaderForm] = useState({
     name: initial.name,
@@ -179,17 +181,6 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
     });
   }
 
-  async function handleCopy() {
-    const name = prompt(`Name for the copy?`, `${list.name} (copy)`);
-    if (!name) return;
-    const res = await fetch(`/api/packing/lists/${list.id}/copy`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ name }),
-    });
-    const data = await res.json();
-    if (res.ok) window.location.href = `/packing/${data.id}`;
-  }
 
   return (
     <div className="h-full flex flex-col">
@@ -257,7 +248,7 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
             <Share2 className="w-3.5 h-3.5" />
             <span className="hidden sm:inline">Share</span>
           </button>
-          <button onClick={handleCopy} className="vscode-btn-ghost p-1.5" title="Copy list">
+          <button onClick={() => setShowCopy(true)} className="vscode-btn-ghost p-1.5" title="Copy list">
             <Copy className="w-4 h-4" />
           </button>
         </div>
@@ -408,6 +399,14 @@ export function PackingListDetail({ list: initial, savedBags }: Props) {
           )}
         </div>
       </div>
+
+      {showCopy && (
+        <CopyListDialog
+          list={list}
+          onCopied={(id) => { window.location.href = `/packing/${id}`; }}
+          onClose={() => setShowCopy(false)}
+        />
+      )}
 
       {/* Delete category confirmation */}
       {deletingCategory && (
