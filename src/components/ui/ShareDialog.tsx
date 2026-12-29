@@ -3,17 +3,25 @@
 import { useState } from "react";
 import { Loader2, Users, X } from "lucide-react";
 import { Modal } from "./Modal";
-import type { ShareInfo } from "./types";
+
+export interface ShareInfo {
+  id: string;
+  permission: "VIEW" | "EDIT";
+  user: { id: string; name: string | null; email: string };
+}
 
 interface Props {
-  cardId: string;
-  cardName: string;
+  title: string;
+  note: string;
+  // Collection endpoint: POST here, PATCH/DELETE at `${endpoint}/${shareId}`
+  endpoint: string;
   shares: ShareInfo[];
   onChange: (shares: ShareInfo[]) => void;
   onClose: () => void;
 }
 
-export function CardShareDialog({ cardId, cardName, shares, onChange, onClose }: Props) {
+// Share with registered users by email, as view-only or editor
+export function ShareDialog({ title, note, endpoint, shares, onChange, onClose }: Props) {
   const [email, setEmail] = useState("");
   const [permission, setPermission] = useState<"VIEW" | "EDIT">("VIEW");
   const [adding, setAdding] = useState(false);
@@ -23,7 +31,7 @@ export function CardShareDialog({ cardId, cardName, shares, onChange, onClose }:
     e.preventDefault();
     setAdding(true);
     setError(null);
-    const res = await fetch(`/api/cards/${cardId}/shares`, {
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ email, permission }),
@@ -36,7 +44,7 @@ export function CardShareDialog({ cardId, cardName, shares, onChange, onClose }:
   }
 
   async function setShare(share: ShareInfo, next: "VIEW" | "EDIT") {
-    const res = await fetch(`/api/cards/${cardId}/shares/${share.id}`, {
+    const res = await fetch(`${endpoint}/${share.id}`, {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ permission: next }),
@@ -45,14 +53,14 @@ export function CardShareDialog({ cardId, cardName, shares, onChange, onClose }:
   }
 
   async function remove(share: ShareInfo) {
-    const res = await fetch(`/api/cards/${cardId}/shares/${share.id}`, { method: "DELETE" });
+    const res = await fetch(`${endpoint}/${share.id}`, { method: "DELETE" });
     if (res.ok) onChange(shares.filter((s) => s.id !== share.id));
   }
 
   return (
-    <Modal title={`Share “${cardName}”`} onClose={onClose}>
+    <Modal title={title} onClose={onClose}>
       <div className="space-y-3">
-        <p className="text-sm text-text-muted">Shared users see every year of this card. Only registered users can be added.</p>
+        <p className="text-sm text-text-muted">{note} Only registered users can be added.</p>
         <form onSubmit={add} className="flex flex-wrap gap-2">
           <input className="vscode-input flex-1 min-w-[10rem]" type="email" placeholder="user@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
           <select className="vscode-input w-auto" value={permission} onChange={(e) => setPermission(e.target.value as "VIEW" | "EDIT")}>

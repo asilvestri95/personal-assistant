@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Loader2, Plus } from "lucide-react";
 import { CURRENCY_LABELS, type Currency } from "@/lib/cards-math";
-import { Modal } from "./Modal";
+import { Modal } from "@/components/ui/Modal";
 
 export interface CardFormValues {
   name: string;

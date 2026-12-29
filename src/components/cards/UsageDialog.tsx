@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Loader2 } from "lucide-react";
 import { centsToInput, fmtMoney, parseMoney, periodName, type BenefitRow } from "@/lib/cards-math";
-import { Modal } from "./Modal";
+import { Modal } from "@/components/ui/Modal";
 
 interface Props {
   benefit: BenefitRow;

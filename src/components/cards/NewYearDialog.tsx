@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Check, Copy, Loader2, X } from "lucide-react";
 import type { YearData } from "@/lib/cards-math";
-import { Modal } from "./Modal";
+import { Modal } from "@/components/ui/Modal";
 
 interface Props {
   cardName: string;

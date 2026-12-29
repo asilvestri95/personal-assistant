@@ -27,6 +27,8 @@ model User {
   sharedListAccess   PackingListShare[]
   creditCards        CreditCard[]
   sharedCardAccess   CreditCardShare[]
+  bookmarkFolders    BookmarkFolder[]
+  sharedFolderAccess BookmarkFolderShare[]
 
   @@map("users")
 }
@@ -343,4 +345,57 @@ model CardOffer {
   cardYear CardYear @relation(fields: [cardYearId], references: [id], onDelete: Cascade)
 
   @@map("card_offers")
+}
+
+// ── Bookmarks ────────────────────────────────────────────────────────────────
+
+enum FolderSharePermission {
+  VIEW
+  EDIT
+}
+
+model BookmarkFolder {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user      User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  bookmarks Bookmark[]
+  shares    BookmarkFolderShare[]
+
+  @@unique([userId, name])
+  @@map("bookmark_folders")
+}
+
+model BookmarkFolderShare {
+  id         String                @id @default(cuid())
+  folderId   String
+  userId     String
+  permission FolderSharePermission @default(VIEW)
+  createdAt  DateTime              @default(now())
+
+  folder BookmarkFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+  user   User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([folderId, userId])
+  @@map("bookmark_folder_shares")
+}
+
+model Bookmark {
+  id        String   @id @default(cuid())
+  folderId  String
+  url       String   @db.Text
+  title     String
+  notes     String?  @db.Text
+  // Free-form flags ("Read later", "Reference", …); plain strings so shared folders need no per-user tag table
+  tags      String[] @default([])
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  folder BookmarkFolder @relation(fields: [folderId], references: [id], onDelete: Cascade)
+
+  @@index([folderId])
+  @@map("bookmarks")
 }

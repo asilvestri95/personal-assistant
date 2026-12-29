@@ -13,11 +13,7 @@ export interface CardInfo {
   years: YearData[];
 }
 
-export interface ShareInfo {
-  id: string;
-  permission: "VIEW" | "EDIT";
-  user: { id: string; name: string | null; email: string };
-}
+export type { ShareInfo } from "@/components/ui/ShareDialog";
 
 const CHIP_COLORS = ["#3a4a6b", "#2f5d50", "#5b3a5a", "#6b5a3a", "#3a5b6b", "#5d3a3a"];
 

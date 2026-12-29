@@ -10,7 +10,7 @@ import { BenefitsSection, EarnSection, FeesSection, OffersSection, type SectionA
 import { UsageDialog } from "./UsageDialog";
 import { NewYearDialog } from "./NewYearDialog";
 import { CardFormDialog } from "./CardFormDialog";
-import { CardShareDialog } from "./CardShareDialog";
+import { ShareDialog } from "@/components/ui/ShareDialog";
 import { chipColor, ownerLabel, type CardInfo, type ShareInfo } from "./types";
 
 const FIELD: Record<SectionKey, "fees" | "benefits" | "earnRates" | "offers"> = {
@@ -258,7 +258,14 @@ export function CardDetail({ card: initial, shares: initialShares, initialYear }
         <NewYearDialog cardName={info.name} years={years} initialYear={nextYear} showPointValue={info.rewardCurrency !== "CASH"} onCreate={createYear} onClose={() => setDialog(null)} />
       )}
       {dialog === "share" && (
-        <CardShareDialog cardId={initial.id} cardName={info.name} shares={shares} onChange={setShares} onClose={() => setDialog(null)} />
+        <ShareDialog
+          title={`Share “${info.name}”`}
+          note="Shared users see every year of this card."
+          endpoint={`/api/cards/${initial.id}/shares`}
+          shares={shares}
+          onChange={setShares}
+          onClose={() => setDialog(null)}
+        />
       )}
       {dialog === "edit" && (
         <CardFormDialog
