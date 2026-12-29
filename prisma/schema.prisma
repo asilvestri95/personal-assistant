@@ -29,6 +29,7 @@ model User {
   sharedCardAccess   CreditCardShare[]
   bookmarkFolders    BookmarkFolder[]
   sharedFolderAccess BookmarkFolderShare[]
+  domains            Domain[]
 
   @@map("users")
 }
@@ -398,4 +399,36 @@ model Bookmark {
 
   @@index([folderId])
   @@map("bookmarks")
+}
+
+// ── Domains ──────────────────────────────────────────────────────────────────
+
+enum DomainStatus {
+  NOT_USED
+  IN_USE
+  SOLD
+  REMOVED
+}
+
+model Domain {
+  id               String    @id @default(cuid())
+  userId           String
+  name             String // lowercase host, e.g. "example.com"
+  registrar        String?
+  yearlyPriceCents Int?
+  valueCents       Int? // estimated value if sold
+  renewalDate      DateTime? // midnight UTC, from <input type="date">
+  status           DomainStatus @default(NOT_USED)
+  closedDate       DateTime? // when it left my control (SOLD / REMOVED only), midnight UTC
+  notes            String?   @db.Text
+  // User-defined extra data: [{ "label": string, "value": string }]
+  customFields     Json      @default("[]")
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // Future: shares DomainShare[] (same VIEW/EDIT pattern as BookmarkFolderShare)
+
+  @@unique([userId, name])
+  @@map("domains")
 }

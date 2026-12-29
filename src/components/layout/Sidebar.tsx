@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
-import { Package, CreditCard, Bookmark, UserRound, LogOut, ChevronRight, ShieldCheck, Menu, X } from "lucide-react";
+import { Package, CreditCard, Bookmark, Globe, UserRound, LogOut, ChevronRight, ShieldCheck, Menu, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SidebarProps {
@@ -16,6 +16,7 @@ const NAV = [
   { label: "Packing Lists", href: "/packing", icon: Package },
   { label: "Credit Cards", href: "/cards", icon: CreditCard },
   { label: "Bookmarks", href: "/bookmarks", icon: Bookmark },
+  { label: "Domains", href: "/domains", icon: Globe },
 ];
 
 const ADMIN_NAV = [
