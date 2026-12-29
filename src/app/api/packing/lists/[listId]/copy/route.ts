@@ -7,6 +7,12 @@ const schema = z.object({
   name: z.string().min(1).max(200),
 });
 
+// Old pre-trip + post-trip notes become the copy's pre-trip notes, so lessons from the last trip carry forward
+function mergeNotes(pre: string | null, post: string | null, separator: string) {
+  const parts = [pre?.trim(), post?.trim()].filter(Boolean);
+  return parts.length ? parts.join(separator) : null;
+}
+
 export async function POST(req: Request, { params }: { params: Promise<{ listId: string }> }) {
   const session = await auth();
   if (!session) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
@@ -29,8 +35,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ listId:
       name: parsed.data.name,
       destination: source.destination,
       status: "PLANNING",
-      // Pre-trip notes carry over; post-trip notes belong to the old trip
-      preTripNotes: source.preTripNotes,
+      // Multi-line trip notes: separate with a blank line
+      preTripNotes: mergeNotes(source.preTripNotes, source.postTripNotes, "\n\n"),
       items: {
         create: source.items.map((item) => ({
           name: item.name,
@@ -38,7 +44,8 @@ export async function POST(req: Request, { params }: { params: Promise<{ listId:
           quantity: item.quantity,
           bag: item.bag,
           sortOrder: item.sortOrder,
-          preTripNotes: item.preTripNotes,
+          // Item notes are single-line inputs
+          preTripNotes: mergeNotes(item.preTripNotes, item.postTripNotes, " | "),
           // Reset trip-specific fields
           gathered: false,
           packed: false,
