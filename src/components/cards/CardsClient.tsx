@@ -169,7 +169,7 @@ function CardTable({
           const y = card.years.find((x) => x.year === year);
           const s = y ? yearSummary(y, today) : null;
           const href = `/cards/${card.id}${y ? `?year=${year}` : ""}`;
-          const feeShare = s ? Math.max(s.netFee, 0) / Math.max(Math.max(s.netFee, 0) + s.totalValue, 1) : 0;
+          const usedPct = s && s.benefitsAvailable > 0 ? Math.min(100, (s.benefitsUsed / s.benefitsAvailable) * 100) : 0;
           const shared = card.role !== "OWNER";
           return (
             <div
@@ -193,7 +193,6 @@ function CardTable({
                   )}
                   {(card.issuer || card.last4) && <span>{[card.issuer, card.last4 && `··${card.last4}`].filter(Boolean).join(" ")}</span>}
                   <span>{card.rewardCurrency === "CASH" ? "Cash back" : CURRENCY_LABELS[card.rewardCurrency]}</span>
-                  {s && s.benefitsLeft > 0 && <span className="text-accent-yellow">{fmtMoney(s.benefitsLeft)} benefits left</span>}
                   {!y && (
                     <>
                       <span>No {year} data</span>
@@ -211,10 +210,16 @@ function CardTable({
                     </>
                   )}
                 </div>
-                {s && (s.netFee > 0 || s.totalValue > 0) && (
-                  <div className="flex h-1 mt-2 rounded-full overflow-hidden bg-bg-tertiary">
-                    <div className="bg-status-error" style={{ width: `${feeShare * 100}%` }} />
-                    <div className="bg-accent-green flex-1" />
+                {/* Benefits used this year: the actionable "credits still to claim" reminder */}
+                {s && s.benefitsAvailable > 0 && (
+                  <div className="mt-2 max-w-md">
+                    <div className="h-1 rounded-full overflow-hidden bg-bg-tertiary">
+                      <div className="h-full bg-accent-green rounded-full" style={{ width: `${usedPct}%` }} />
+                    </div>
+                    <div className="text-[11px] text-text-muted mt-1 tabular-nums">
+                      {fmtMoney(s.benefitsUsed)} of {fmtMoney(s.benefitsAvailable)} benefits used
+                      {s.benefitsLeft > 0 && <> · <span className="text-accent-yellow">{fmtMoney(s.benefitsLeft)} left</span></>}
+                    </div>
                   </div>
                 )}
               </div>

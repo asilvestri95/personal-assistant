@@ -28,7 +28,7 @@ Wireframe: [wireframe.html](wireframe.html). Open it in a browser. Use the butto
 - Only the owner can edit card details or delete a card. Deleting a card removes all its years and asks for confirmation first, using the existing `ConfirmDialog`.
 - **Cards list:**
   - Default sort: owned cards first by name, then cards shared with you.
-  - Each row shows the selected year's net fee, total value, **net value** (green if positive, red if negative) and benefits still left.
+  - Each row shows the selected year's net fee, total value, **net value** (green if positive, red if negative), plus a benefits-used meter ("$710 of $800 benefits used · $50 left") for cards with benefits.
   - If a card has no data for the selected year, its row shows "No 2026 data" and a link to start that year.
   - The **totals strip** sums only *your own* cards. Shared cards are shown but not counted. *(See Q4.)*
 
