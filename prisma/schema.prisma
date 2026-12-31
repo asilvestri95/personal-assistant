@@ -20,11 +20,11 @@ model User {
 
   accounts      Account[]
   sessions      Session[]
-  packingLists  PackingList[]
+  trips         Trip[]
   defaultItems  DefaultPackingItem[]
   bags          Bag[]
   inviteCodesCreated InviteCode[] @relation("CreatedBy")
-  sharedListAccess   PackingListShare[]
+  sharedTripAccess   TripShare[]
   creditCards        CreditCard[]
   sharedCardAccess   CreditCardShare[]
   bookmarkFolders    BookmarkFolder[]
@@ -118,73 +118,108 @@ model Bag {
   @@map("bags")
 }
 
-// ─── Packing Lists ───────────────────────────────────────────────────────────
+// ─── Trips ───────────────────────────────────────────────────────────────────
+// A trip (formerly a packing list) has tabs: Overview, Notes (trip notes + links),
+// Packing (items) and To-dos. Sharing is per user with VIEW or EDIT.
 
-model PackingList {
-  id          String            @id @default(cuid())
-  userId      String
-  name        String
-  destination String?
-  startDate   DateTime?
-  endDate     DateTime?
-  status      PackingListStatus @default(PLANNING)
-  preTripNotes  String?         @db.Text
-  postTripNotes String?         @db.Text
-  shareType   ShareType?
-  shareToken  String?           @unique
-  createdAt   DateTime          @default(now())
-  updatedAt   DateTime          @updatedAt
+model Trip {
+  id            String     @id @default(cuid())
+  userId        String
+  name          String
+  destination   String?
+  startDate     DateTime?
+  endDate       DateTime?
+  status        TripStatus @default(PLANNING)
+  preTripNotes  String?    @db.Text
+  postTripNotes String?    @db.Text
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
 
-  user   User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user   User              @relation(fields: [userId], references: [id], onDelete: Cascade)
   items  PackingListItem[]
-  shares PackingListShare[]
+  shares TripShare[]
+  links  TripLink[]
+  todos  TripTodo[]
 
-  @@map("packing_lists")
+  @@map("trips")
 }
 
-enum PackingListStatus {
+enum TripStatus {
   PLANNING
   PACKING
   TRAVELING
   COMPLETED
 }
 
-enum ShareType {
-  PUBLIC
-  INVITE_ONLY
+enum TripSharePermission {
+  VIEW
+  EDIT
 }
 
 model PackingListItem {
-  id           String   @id @default(cuid())
-  listId       String
-  name         String
-  category     String
-  quantity     Int      @default(1)
-  bag          String?
-  gathered     Boolean  @default(false)
-  packed       Boolean  @default(false)
-  preTripNotes String?  @db.Text
-  postTripNotes String? @db.Text
-  sortOrder    Int      @default(0)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id            String   @id @default(cuid())
+  tripId        String
+  name          String
+  category      String
+  quantity      Int      @default(1)
+  bag           String?
+  gathered      Boolean  @default(false)
+  packed        Boolean  @default(false)
+  preTripNotes  String?  @db.Text
+  postTripNotes String?  @db.Text
+  sortOrder     Int      @default(0)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
 
-  list PackingList @relation(fields: [listId], references: [id], onDelete: Cascade)
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
   @@map("packing_list_items")
 }
 
-model PackingListShare {
+model TripShare {
+  id         String              @id @default(cuid())
+  tripId     String
+  userId     String
+  permission TripSharePermission @default(VIEW)
+  createdAt  DateTime            @default(now())
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([tripId, userId])
+  @@map("trip_shares")
+}
+
+model TripLink {
   id        String   @id @default(cuid())
-  listId    String
-  userId    String
+  tripId    String
+  url       String   @db.Text
+  title     String
+  notes     String?  @db.Text
+  sortOrder Int      @default(0)
   createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  list PackingList @relation(fields: [listId], references: [id], onDelete: Cascade)
-  user User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
 
-  @@unique([listId, userId])
-  @@map("packing_list_shares")
+  @@index([tripId])
+  @@map("trip_links")
+}
+
+model TripTodo {
+  id        String    @id @default(cuid())
+  tripId    String
+  title     String
+  done      Boolean   @default(false)
+  dueDate   DateTime? // midnight UTC, like trip dates
+  sortOrder Int       @default(0)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  trip Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
+
+  @@index([tripId])
+  @@map("trip_todos")
 }
 
 // ---------- Credit Card Tracker ----------

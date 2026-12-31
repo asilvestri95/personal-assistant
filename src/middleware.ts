@@ -12,7 +12,6 @@ export default auth((req) => {
   if (
     pathname.startsWith("/login") ||
     pathname.startsWith("/register") ||
-    pathname.startsWith("/share/") ||
     pathname.startsWith("/api/auth")
   ) {
     return NextResponse.next();

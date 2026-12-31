@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { BookOpen, ChevronRight, CreditCard, Globe, MapPin, Package, Plane, Users } from "lucide-react";
+import { BookOpen, ChevronRight, CreditCard, Globe, MapPin, Plane, Users } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { fmtMoney, fmtPoints, periodCount, periodName, type BenefitRow } from "@/lib/cards-math";
 import { daysUntil } from "@/components/domains/types";
@@ -103,7 +103,7 @@ function Highlights({ data, today }: { data: DashboardData; today: Date }) {
       {/* Summary tiles */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-2 mb-5">
         <Tile
-          href="/packing"
+          href="/trips"
           icon={<Plane className="w-4 h-4" />}
           label="Next trip"
           value={!nextTrip ? "None planned" : nextTrip.status === "TRAVELING" ? "Traveling" : nextTrip.startsIn === null ? "Undated" : nextTrip.startsIn <= 0 ? "Today" : `${nextTrip.startsIn} day${nextTrip.startsIn !== 1 ? "s" : ""}`}
@@ -137,7 +137,7 @@ function Highlights({ data, today }: { data: DashboardData; today: Date }) {
 
       <div className="grid gap-4 lg:grid-cols-2">
         {/* Upcoming trips */}
-        <Panel title="Upcoming trips" href="/packing" icon={<Package className="w-4 h-4" />} empty={trips.length === 0 && "No upcoming trips"}>
+        <Panel title="Upcoming trips" href="/trips" icon={<Plane className="w-4 h-4" />} empty={trips.length === 0 && "No upcoming trips"}>
           {trips.slice(0, MAX_ROWS).map((t) => (
             <Row key={t.id} href={t.href}>
               <div className="min-w-0 flex-1">
@@ -167,7 +167,7 @@ function Highlights({ data, today }: { data: DashboardData; today: Date }) {
               </div>
             </Row>
           ))}
-          <More count={trips.length - MAX_ROWS} href="/packing" />
+          <More count={trips.length - MAX_ROWS} href="/trips" />
         </Panel>
 
         {/* Card credits & offers */}

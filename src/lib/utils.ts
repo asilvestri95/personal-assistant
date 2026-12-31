@@ -16,10 +16,6 @@ export function formatDate(date: Date | string | null | undefined): string {
   });
 }
 
-export function generateToken(): string {
-  return crypto.randomUUID().replace(/-/g, "");
-}
-
 // Parses a quantity field's text; null when empty or not a whole number >= 0
 export function parseQuantity(value: string): number | null {
   const trimmed = value.trim();

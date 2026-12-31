@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { domainAccessWhere } from "@/lib/domains";
+import { tripAccessWhere } from "@/lib/trips";
 import { DashboardClient, type DashboardData } from "@/components/dashboard/DashboardClient";
 
 // Highlights from every app. The server only narrows the data; anything that depends on
@@ -14,15 +15,17 @@ export default async function DashboardPage() {
   const y = now.getUTCFullYear();
 
   const [lists, cards, domains, readLater] = await Promise.all([
-    // Trips that aren't over: own lists plus invite-only lists shared with me
-    db.packingList.findMany({
+    // Trips that aren't over: my trips plus trips shared with me
+    db.trip.findMany({
       where: {
         status: { not: "COMPLETED" },
-        OR: [{ userId }, { shareType: "INVITE_ONLY", shareToken: { not: null }, shares: { some: { userId } } }],
-        AND: [{ OR: [{ status: "TRAVELING" }, { endDate: { gte: dayAgo } }, { endDate: null, startDate: { gte: dayAgo } }] }],
+        AND: [
+          tripAccessWhere(userId),
+          { OR: [{ status: "TRAVELING" }, { endDate: { gte: dayAgo } }, { endDate: null, startDate: { gte: dayAgo } }] },
+        ],
       },
       select: {
-        id: true, name: true, destination: true, startDate: true, endDate: true, status: true, userId: true, shareToken: true,
+        id: true, name: true, destination: true, startDate: true, endDate: true, status: true, userId: true,
         user: { select: { name: true, email: true } },
         items: { select: { gathered: true, packed: true } },
       },
@@ -77,8 +80,7 @@ export default async function DashboardPage() {
       gathered: l.items.filter((i) => i.gathered).length,
       packed: l.items.filter((i) => i.packed).length,
       total: l.items.length,
-      // Shared lists open read-only on their share page
-      href: l.userId === userId ? `/packing/${l.id}` : `/share/${l.shareToken}`,
+      href: `/trips/${l.id}`,
       sharedBy: l.userId === userId ? null : l.user.name || l.user.email,
     })),
     cards: cards.map((c) => ({

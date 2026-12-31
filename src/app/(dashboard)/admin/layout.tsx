@@ -7,7 +7,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
   if (!session) redirect("/login");
 
   const me = await db.user.findUnique({ where: { id: session.user.id } });
-  if (!me?.isAdmin) redirect("/packing");
+  if (!me?.isAdmin) redirect("/dashboard");
 
   return children;
 }

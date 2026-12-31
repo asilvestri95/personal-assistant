@@ -201,7 +201,7 @@ export function AdminClient({ users: initial, currentUserId }: Props) {
       {confirming?.action === "delete" && (
         <ConfirmDialog
           title="Delete User"
-          message={<>Delete <span className="font-semibold text-text-bright">{confirming.user.email}</span>? This also deletes all of their packing lists, credit cards, bookmarks and domains, and can&apos;t be undone.</>}
+          message={<>Delete <span className="font-semibold text-text-bright">{confirming.user.email}</span>? This also deletes all of their trips, credit cards, bookmarks and domains, and can&apos;t be undone.</>}
           confirmLabel="Delete user"
           onConfirm={() => deleteUser(confirming.user)}
           onClose={() => setConfirming(null)}
